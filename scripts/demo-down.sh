@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 # 시나리오 ① 환경 내리기: 트래픽 끄기 → Ingress 삭제(ALB 정리 대기) → terraform destroy → 남은 리소스 확인.
 # Ingress가 만든 ALB는 Terraform 밖이라, 먼저 지우지 않으면 VPC 삭제가 막힌다.
-# 사용 (WSL): bash scripts/demo-down.sh [--yes]
+# 사용 (WSL): bash scripts/demo-down.sh <env_id> [--yes]
 set -euo pipefail
 # shellcheck source=scripts/lib-demo-env.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib-demo-env.sh"
-# shellcheck disable=SC2034  # confirm()이 lib에서 읽는다
-YES="${1:-}"
+usage() {
+  echo "사용: bash scripts/demo-down.sh <env_id> [--yes]" >&2
+  echo "  env_id: 삭제할 환경 (bash scripts/demo-list.sh 로 확인)" >&2
+  exit 1
+}
 
 cluster_exists() {
   local err
@@ -17,21 +20,6 @@ cluster_exists() {
     *ResourceNotFoundException*) return 1 ;;
     *) fail "클러스터 상태를 확인하지 못했습니다 (자격 증명·throttling 확인): $err" ;;
   esac
-}
-
-# Ingress가 만든 ALB·target group·security group 중 남은 것을 출력한다 (없으면 빈 문자열).
-# $(...) 안에서는 errexit가 꺼지므로 aws 실패를 return 1로 넘기고, 호출부가 fail한다
-# (실패를 빈 문자열 = "다 지워짐"으로 오판하지 않게).
-lb_leftovers() {
-  local lbs tgs sgs
-  lbs=$(aws elbv2 describe-load-balancers --region "$REGION" \
-    --query "LoadBalancers[?starts_with(LoadBalancerName, 'k8s-ringdog')].LoadBalancerName" --output text) || return 1
-  tgs=$(aws elbv2 describe-target-groups --region "$REGION" \
-    --query "TargetGroups[?starts_with(TargetGroupName, 'k8s-ringdog')].TargetGroupName" --output text) || return 1
-  sgs=$(aws ec2 describe-security-groups --region "$REGION" \
-    --filters "Name=tag:elbv2.k8s.aws/cluster,Values=$CLUSTER" \
-    --query "SecurityGroups[].GroupId" --output text) || return 1
-  echo "${lbs} ${tgs} ${sgs}" | xargs
 }
 
 remove_alb() {
@@ -56,7 +44,7 @@ remove_alb() {
 
 rds_exists() {
   local err
-  if err=$(aws rds describe-db-instances --db-instance-identifier ringdog-demo --region "$REGION" 2>&1 >/dev/null); then
+  if err=$(aws rds describe-db-instances --db-instance-identifier "$RDS_ID" --region "$REGION" 2>&1 >/dev/null); then
     return 0
   fi
   case "$err" in
@@ -76,13 +64,18 @@ verify_gone() {
 }
 
 main() {
+  [ $# -ge 1 ] || usage
+  [ $# -le 2 ] || usage
+  set_env_id "$1"
+  # shellcheck disable=SC2034  # confirm()이 lib에서 읽는다
+  YES="${2:-}"
   cd "$REPO"
   require_tools
-  confirm "데모 환경을 삭제할까요? (되돌릴 수 없음)"
+  confirm "환경 ${ENV_ID}(${CLUSTER})을 삭제할까요? (되돌릴 수 없음)"
   remove_alb
   sync_tf
-  terraform -chdir="$TF_DIR" destroy -input=false -auto-approve
+  terraform -chdir="$TF_DIR" destroy -input=false -auto-approve -var "env_id=$ENV_ID"
   verify_gone
 }
 
-main
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then main "$@"; fi

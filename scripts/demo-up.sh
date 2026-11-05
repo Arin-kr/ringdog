@@ -1,24 +1,34 @@
 #!/usr/bin/env bash
 # 시나리오 ① 환경 올리기: terraform apply → cd 배포(마이그레이션·대량 시드·DBM·Agent·앱·평시 트래픽) → 확인.
-# 사용 (WSL): bash scripts/demo-up.sh [--yes]   약 30~40분. 세션이 끊겨도 살도록 setsid nohup 권장.
+# 사용 (WSL): bash scripts/demo-up.sh <env_id> [--yes]   약 30~40분. 세션이 끊겨도 살도록 setsid nohup 권장.
 set -euo pipefail
 # shellcheck source=scripts/lib-demo-env.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib-demo-env.sh"
-# shellcheck disable=SC2034  # confirm()이 lib에서 읽는다
-YES="${1:-}"
+
+# 한 계정·리전의 VPC 한도(기본 5개) 때문에 동시에 4개까지만 권장한다
+MAX_ENVS=4
+
+usage() {
+  echo "사용: bash scripts/demo-up.sh <env_id> [--yes]" >&2
+  echo "  env_id: 소문자로 시작하는 2~12자의 소문자·숫자 (예: arin)" >&2
+  exit 1
+}
 
 run_cd() {
-  local before run_id=""
-  before=$(gh run list --workflow cd.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
-  gh workflow run cd.yml --ref main
-  for _ in $(seq 1 30); do
-    run_id=$(gh run list --workflow cd.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
-    [ "$run_id" != "$before" ] && break
-    sleep 5
+  dispatch_and_watch cd.yml "cd $ENV_ID" -f "env_id=$ENV_ID"
+}
+
+# 떠 있는 환경을 보여 주고, 내 환경이 아닌 것이 MAX_ENVS개 이상이면 VPC 한도 경고와 함께 확인을 받는다.
+check_capacity() {
+  local names count=0 name
+  bash "$REPO/scripts/demo-list.sh"
+  names=$(list_clusters) || fail "클러스터 목록을 조회하지 못했습니다 (자격 증명 확인)"
+  for name in $names; do
+    [ "$name" = "$CLUSTER" ] || count=$((count + 1))
   done
-  [ "$run_id" != "$before" ] || fail "cd 실행을 찾지 못했습니다"
-  echo "cd 실행 중: $(gh run view "$run_id" --json url --jq .url)"
-  gh run watch "$run_id" --exit-status --interval 30 || fail "cd 실패 — 위 링크에서 로그 확인"
+  if [ "$count" -ge "$MAX_ENVS" ]; then
+    confirm "경고: 이미 ${count}개 환경이 떠 있습니다. VPC 한도(리전당 5개)에 걸려 apply가 실패할 수 있습니다. 계속할까요?"
+  fi
 }
 
 verify() {
@@ -40,15 +50,21 @@ verify() {
 }
 
 main() {
+  [ $# -ge 1 ] || usage
+  [ $# -le 2 ] || usage
+  set_env_id "$1"
+  # shellcheck disable=SC2034  # confirm()이 lib에서 읽는다
+  YES="${2:-}"
   cd "$REPO"
   require_tools
+  check_capacity
   sync_tf
-  terraform -chdir="$TF_DIR" plan -input=false -out=tfplan.out
-  confirm "위 계획대로 환경을 만들까요? (EKS·RDS·MSK·OpenSearch 비용 발생)"
+  terraform -chdir="$TF_DIR" plan -input=false -var "env_id=$ENV_ID" -out=tfplan.out
+  confirm "위 계획대로 환경 ${ENV_ID}(${CLUSTER})를 만들까요? (EKS·RDS·MSK·OpenSearch 비용 발생)"
   terraform -chdir="$TF_DIR" apply -input=false tfplan.out
   update_kubeconfig
   run_cd
   verify
 }
 
-main
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then main "$@"; fi
