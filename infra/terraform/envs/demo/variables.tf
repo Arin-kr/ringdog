@@ -1,27 +1,26 @@
 # --- Core --------------------------------------------------------------
 
+variable "env_id" {
+  description = "데모 환경 식별자. 모든 리소스 이름(ringdog-<env_id>)·태그·state key가 이 값으로 갈린다. 스크립트가 -var env_id=<id>로 넘긴다."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[a-z][a-z0-9]{1,11}$", var.env_id))
+    error_message = "env_id는 영문 소문자로 시작하고 영문 소문자·숫자만 쓰는 2~12자여야 합니다 (정규식 ^[a-z][a-z0-9]{1,11}$). 예: arin, kim01"
+  }
+}
+
+
 variable "project_name" {
   description = "Project name, used as a prefix/tag across all resources."
   type        = string
   default     = "ringdog"
 }
 
-variable "environment" {
-  description = "Environment name, used as a prefix/tag across all resources."
-  type        = string
-  default     = "demo"
-}
-
 variable "aws_region" {
   description = "AWS region to deploy RingDog into."
   type        = string
   default     = "ap-northeast-2"
-}
-
-variable "github_repo" {
-  description = "GitHub repository (\"org/name\") allowed to assume the GitHub Actions OIDC deploy role. Set this to your real fork/repo before applying."
-  type        = string
-  default     = "your-org/ringdog"
 }
 
 # --- Networking ----------------------------------------------------------
@@ -39,12 +38,6 @@ variable "azs" {
 }
 
 # --- EKS -------------------------------------------------------------
-
-variable "cluster_name" {
-  description = "EKS cluster name."
-  type        = string
-  default     = "ringdog-demo"
-}
 
 variable "k8s_version" {
   description = "Kubernetes version for the EKS control plane. Must be a STANDARD_SUPPORT version (`aws eks describe-cluster-versions`) — EXTENDED_SUPPORT versions incur extra per-hour cost."
@@ -113,28 +106,10 @@ variable "msk_number_of_broker_nodes" {
 
 # --- OpenSearch --------------------------------------------------------
 
-variable "opensearch_domain_name" {
-  type    = string
-  default = "ringdog-products"
-}
-
 variable "opensearch_instance_type" {
   description = "OpenSearch node instance type. Demo cost tradeoff: t3.small.search, single node. OpenSearch에는 t4g가 없고(CreateDomain 400) Graviton 최소 사양 m7g.medium.search는 더 비싸서 t3 유지."
   type        = string
   default     = "t3.small.search"
-}
-
-# --- ECR -------------------------------------------------------------
-
-variable "ecr_repository_names" {
-  description = "ECR repository names, one per RingDog app."
-  type        = list(string)
-  default = [
-    "ringdog-frontend",
-    "ringdog-backend-api",
-    "ringdog-chatbot-service",
-    "ringdog-order-consumer",
-  ]
 }
 
 # --- IRSA / Kubernetes ---------------------------------------------------
@@ -165,10 +140,4 @@ variable "team_eks_admin_role_name" {
   description = "infra/terraform/team이 만든 EKS 관리자 Role 이름. 이 스택보다 먼저 team 스택이 apply되어 있어야 함."
   type        = string
   default     = "ringdog-demo-eks-admin"
-}
-
-variable "create_github_oidc_provider" {
-  description = "Create the account-wide GitHub Actions OIDC provider. Set false when another project in the account already owns it."
-  type        = bool
-  default     = true
 }

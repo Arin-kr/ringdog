@@ -1,43 +1,29 @@
-# Copy this file to terraform.tfvars and adjust as needed.
-# Every variable below has a working default in variables.tf; the only one
-# you actually need to set for CI/CD (GitHub Actions OIDC) to work is
-# github_repo.
-
-github_repo = "your-org/ringdog"
-
-# --- Everything below is optional; shown here with its default value for
-#     reference. Uncomment and change only what you need. ---
+# 이 파일을 terraform.tfvars로 복사해 필요한 값만 바꾼다.
+# 필수 값은 없다. env_id는 파일에 쓰지 않고, 스크립트가 -var env_id=<id>로 넘긴다
+# (state key도 -backend-config="key=envs/<id>/terraform.tfstate"로 env_id마다 분리).
+# 아래는 모두 선택이며 variables.tf의 기본값을 보여 준다. 바꿀 것만 주석을 풀어 쓴다.
 
 # aws_region   = "ap-northeast-2"
 # project_name = "ringdog"
-# environment  = "demo"
 
 # vpc_cidr = "10.60.0.0/16"
 # azs      = ["ap-northeast-2a", "ap-northeast-2c"]
 
-# cluster_name         = "ringdog-demo"
-# k8s_version          = "1.29"
-# node_instance_types  = ["t3.medium"]
+# k8s_version          = "1.33"
+# node_instance_types  = ["t4g.medium"]
+# node_ami_type        = "AL2023_ARM_64_STANDARD"
 # node_min_size        = 1
 # node_max_size        = 4
 # node_desired_size    = 3
 
-# rds_instance_class = "db.t3.small"
+# rds_instance_class = "db.t4g.small"
 # rds_db_name        = "ringdog"
 # rds_username       = "ringdog"
 
 # msk_instance_type          = "kafka.t3.small"
 # msk_number_of_broker_nodes = 2
 
-# opensearch_domain_name   = "ringdog-products"
 # opensearch_instance_type = "t3.small.search"
-
-# ecr_repository_names = [
-#   "ringdog-frontend",
-#   "ringdog-backend-api",
-#   "ringdog-chatbot-service",
-#   "ringdog-order-consumer",
-# ]
 
 # k8s_namespace = "ringdog"
 # service_account_names = {

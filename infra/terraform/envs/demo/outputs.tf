@@ -14,11 +14,6 @@ output "cluster_oidc_provider_arn" {
   value = module.eks.oidc_provider_arn
 }
 
-output "ecr_repository_urls" {
-  description = "Map of app name -> ECR repository URL."
-  value       = module.ecr.repository_urls
-}
-
 output "rds_endpoint" {
   value = module.rds.endpoint
 }
@@ -52,9 +47,4 @@ output "service_account_role_arns" {
 output "alb_controller_role_arn" {
   description = "ARN of the aws-load-balancer-controller IRSA role, annotated onto its kube-system ServiceAccount at Helm-install time."
   value       = module.iam_irsa.alb_controller_role_arn
-}
-
-output "github_actions_role_arn" {
-  description = "ARN to configure as the GitHub Secret AWS_ROLE_ARN for CI/CD OIDC auth."
-  value       = module.iam_irsa.github_actions_role_arn
 }
