@@ -18,9 +18,9 @@ variable "service_account_names" {
   description = "Map of app key -> Kubernetes ServiceAccount name, used to scope each IRSA role's trust policy `sub` condition."
   type        = map(string)
   default = {
-    backend_api      = "backend-api"
-    chatbot_service  = "chatbot-service"
-    order_consumer   = "order-consumer"
+    backend_api     = "backend-api"
+    chatbot_service = "chatbot-service"
+    order_consumer  = "order-consumer"
   }
 }
 
@@ -88,4 +88,10 @@ variable "eks_cluster_name" {
   description = "EKS cluster name — when set, grants the GitHub Actions deploy role cluster-admin via EKS Access Entries."
   type        = string
   default     = ""
+}
+
+variable "create_github_oidc_provider" {
+  description = "Create the account-wide GitHub Actions OIDC provider. Set false when another project in the account already owns it (it is then looked up)."
+  type        = bool
+  default     = true
 }

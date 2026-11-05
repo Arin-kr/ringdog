@@ -166,3 +166,9 @@ variable "team_eks_admin_role_name" {
   type        = string
   default     = "ringdog-demo-eks-admin"
 }
+
+variable "create_github_oidc_provider" {
+  description = "Create the account-wide GitHub Actions OIDC provider. Set false when another project in the account already owns it."
+  type        = bool
+  default     = true
+}
