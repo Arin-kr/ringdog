@@ -80,22 +80,14 @@ jobs:
       #     DD_ENV: ci
 
   terraform_plan:
-    name: Terraform Plan (validate/fmt)
+    name: Terraform fmt/validate
     runs-on: ubuntu-latest
-    # Forks can't assume the OIDC deploy role, so skip this job for PRs from forks.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    # AWS 자격증명이 필요 없는 검증만 하므로 fork PR에서도 돌려도 안전하다(fork 가드 제거).
     permissions:
-      id-token: write
       contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-
-      - name: Configure AWS credentials (OIDC)
-        uses: aws-actions/configure-aws-credentials@v6
-        with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
-          aws-region: ap-northeast-2
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3

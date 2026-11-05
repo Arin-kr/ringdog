@@ -13,7 +13,8 @@ resource "aws_iam_openid_connect_provider" "github_actions" {
 data "aws_partition" "current" {}
 data "aws_region" "current" {}
 
-# repo마다 Role 1개(ringdog-gha-deploy-<key>). 자기 repo의 main push(CD)와 pull_request(CI)만 신뢰한다.
+# repo마다 Role 1개(ringdog-gha-deploy-<key>). 자기 repo의 main 브랜치만 신뢰한다.
+# pull_request는 신뢰하지 않는다: PR 실행(특히 외부 기여 코드)이 시크릿을 읽거나 이미지를 push하면 안 된다.
 data "aws_iam_policy_document" "github_deploy_trust" {
   for_each = var.github_repos
 
@@ -35,10 +36,7 @@ data "aws_iam_policy_document" "github_deploy_trust" {
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values = [
-        "repo:${each.value}:ref:refs/heads/main",
-        "repo:${each.value}:pull_request",
-      ]
+      values   = ["repo:${each.value}:ref:refs/heads/main"]
     }
   }
 }
@@ -70,15 +68,9 @@ data "aws_iam_policy_document" "github_deploy_permissions" {
       "ecr:InitiateLayerUpload",
       "ecr:UploadLayerPart",
       "ecr:CompleteLayerUpload",
+      "ecr:DescribeImages", # cd가 이미지 존재 여부를 확인한다.
     ]
-    resources = ["*"]
-  }
-
-  # cd가 이미지 존재 여부를 확인한다.
-  statement {
-    effect    = "Allow"
-    actions   = ["ecr:DescribeImages"]
-    resources = ["*"]
+    resources = values(module.ecr.repository_arns)
   }
 
   # 클러스터 이름이 env_id마다 달라서 이름으로 한정하지 않는다(ListClusters는 리소스 수준 권한이 없다).

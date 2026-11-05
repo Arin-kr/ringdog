@@ -10,11 +10,10 @@ resource "aws_ecr_repository" "this" {
   name                 = each.value
   image_tag_mutability = "MUTABLE"
 
-  # (force_delete 기본 true) This demo env is destroyed/recreated between sessions (see envs/demo
-  # README), and by the time that happens the repo always has images in it
-  # from CD pushes — without this, `terraform destroy` fails with
-  # RepositoryNotEmptyException and leaves the repos (and everything that
-  # implicitly depends on this module's state) stuck.
+  # 이 데모 환경은 세션 사이마다 destroy/재생성된다(envs/demo README 참고). 그 시점에는 CD가 push한
+  # 이미지가 항상 저장소에 남아 있어서, force_delete가 없으면 `terraform destroy`가
+  # RepositoryNotEmptyException으로 실패하고 저장소가 남아 state가 꼬인다.
+  # 상시 유지하는 공용 ECR(team 스택)은 false로 넘겨 이미지가 있는 저장소의 삭제를 막는다.
   force_delete = var.force_delete
 
   image_scanning_configuration {
