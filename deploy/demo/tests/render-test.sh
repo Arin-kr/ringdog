@@ -80,8 +80,9 @@ if grep -rn 'ringdog-demo\|env:demo"' "$ROOT/deploy/helm/charts/ringdog/template
 fi
 # kafka_cluster_name 태그는 --set datadog.kafkaClusterName 값에서 와야 한다 (helm 없으면 건너뜀)
 if command -v helm >/dev/null 2>&1; then
-  helm template ringdog "$ROOT/deploy/helm/charts/ringdog" --set datadog.kafkaClusterName=ringdog-x \n    --set image.registry=reg.example --set secrets.databaseUrl=x --set secrets.jwtSecret=x 2>/dev/null \
-    | grep -q 'kafka_cluster_name:ringdog-x' || fail "kafka_cluster_name이 values에서 오지 않음"
+  # pipefail + grep -q 의 SIGPIPE를 피하려고 출력을 변수로 받는다.
+  rendered=$(helm template ringdog "$ROOT/deploy/helm/charts/ringdog" --set datadog.kafkaClusterName=ringdog-x     --set image.registry=reg.example --set secrets.databaseUrl=x --set secrets.jwtSecret=x 2>&1) || fail "helm template 실패: $rendered"
+  echo "$rendered" | grep -q 'kafka_cluster_name:ringdog-x' || fail "kafka_cluster_name이 values에서 오지 않음"
 else
   echo "SKIP: helm 없음, helm template 검사 건너뜀"
 fi
