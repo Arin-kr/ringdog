@@ -1,4 +1,4 @@
-# cd.yml이 __DB_HOST__ / __DB_NAME__ 을 치환해 임시 파일로 만들어 -f로 추가한다 (값은 커밋하지 않음).
+# cd.yml이 __DB_HOST__ / __DB_NAME__ / __DD_ENV__ / __DB_INSTANCE__ 를 치환해 임시 파일로 만들어 -f로 추가한다 (값은 커밋하지 않음).
 # Cluster Agent가 이 체크를 노드 Agent 하나에 배정하고, 그 Agent가 RDS에 직접 접속한다.
 # 비밀번호는 ConfigMap/Helm release에 넣지 않는다. cd.yml이 만든 k8s Secret(ringdog/datadog-postgres)을
 # Agent의 secret backend가 ENC[...]로 읽는다. secretBackend는 차트가 모든 Agent 컴포넌트(노드 Agent,
@@ -28,8 +28,8 @@ clusterAgent:
             instance_endpoint: __DB_HOST__
             region: ap-northeast-2
           tags:
-            - "env:demo"
-            - "dbinstanceidentifier:ringdog-demo"
+            - "env:__DD_ENV__"
+            - "dbinstanceidentifier:__DB_INSTANCE__"
           # 시나리오 ① 2차 대처 트리거. "다른 세션을 막고 있고, 자기 트랜잭션이 30초 넘게 열린 세션" 수.
           # deploy/demo/sql/terminate-batch-blockers.sql과 같은 판정(+ application_name 조건)을 쓴다.
           custom_queries:

@@ -88,6 +88,8 @@ secrets:
 
 datadog:
   env: demo
+  # Kafka 클러스터 태그. cd가 --set datadog.kafkaClusterName=ringdog-<id> 로 채운다.
+  kafkaClusterName: ""
   site: datadoghq.com
   # RUM app id / client token: not resolvable from AWS by fixed name like the
   # rest of cd.yml's deploy-time config, so set via GitHub Secrets instead

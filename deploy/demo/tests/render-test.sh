@@ -71,4 +71,19 @@ echo "$out" | grep -q 'trafficGen.targetUrl=http://alb.example' || fail "helm ge
 echo "$out" | grep -q 'trafficGen.apiRatePerMin=240' || fail "helm gets spike profile"
 echo "$out" | grep -q 'featureFlags.trendingWidget=true' || fail "extra helm args passed through"
 
+
+# env 하드코딩 제거: Helm 차트·Agent 값에 ringdog-demo / env:demo 태그가 남으면 안 된다.
+# (차트 로컬 기본값 `env: demo` YAML 키는 대상이 아니다. 태그 문자열 `env:demo"`만 본다.)
+ROOT="$(cd "$DIR/../.." && pwd)"
+if grep -rn 'ringdog-demo\|env:demo"' "$ROOT/deploy/helm/charts/ringdog/templates" "$ROOT/deploy/helm/datadog-agent" >/dev/null; then
+  fail "env 하드코딩 남음"
+fi
+# kafka_cluster_name 태그는 --set datadog.kafkaClusterName 값에서 와야 한다 (helm 없으면 건너뜀)
+if command -v helm >/dev/null 2>&1; then
+  helm template ringdog "$ROOT/deploy/helm/charts/ringdog" --set datadog.kafkaClusterName=ringdog-x \n    --set image.registry=reg.example --set secrets.databaseUrl=x --set secrets.jwtSecret=x 2>/dev/null \
+    | grep -q 'kafka_cluster_name:ringdog-x' || fail "kafka_cluster_name이 values에서 오지 않음"
+else
+  echo "SKIP: helm 없음, helm template 검사 건너뜀"
+fi
+
 echo "ALL PASS"

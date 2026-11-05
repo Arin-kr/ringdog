@@ -105,7 +105,7 @@ metadata:
         "init_config" (dict "max_partition_contexts" 10000)
         "instances" (list (dict
           "kafka_connect_str" .Values.backendApi.env.KAFKA_BROKERS
-          "tags" (list "kafka_cluster_name:ringdog-demo")
+          "tags" (list (printf "kafka_cluster_name:%s" .Values.datadog.kafkaClusterName))
           "enable_cluster_monitoring" true
         ))
       ) | toJson }}

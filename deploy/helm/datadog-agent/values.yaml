@@ -18,8 +18,8 @@ datadog:
 
   site: datadoghq.com
   tags:
+    # env 태그와 clusterName은 cd가 환경별로 --set 한다 (datadog.tags={project:ringdog,env:demo-<id>}, datadog.clusterName=ringdog-<id>).
     - "project:ringdog"
-    - "env:demo"
 
   # --- APM (technology_stack + datadog_observability_matrix.apm) ---
   # Receives traces from dd-trace auto-instrumentation in backend-api / chatbot-service
