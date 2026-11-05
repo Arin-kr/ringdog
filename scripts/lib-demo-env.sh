@@ -54,30 +54,26 @@ sync_tf() {
 }
 
 # dispatch_and_watch <workflow> <run-name> [-f k=v ...]
-# workflow를 main에서 실행하고, displayTitle이 run-name과 같고 실행 직전 이후에 만들어진 run만 watch한다
-# (다른 팀원의 동시 실행을 잘못 잡지 않게). 시각은 UTC ISO 문자열이라 사전순 비교가 곧 시간순.
+# workflow를 main에서 실행하고, displayTitle이 run-name과 같은 run 중 실행 전 기준선(baseline)보다 큰 databaseId만 watch한다.
+# 로컬 시계(WSL2는 sleep 뒤 어긋남)나 같은 제목의 직전 실행에 영향받지 않게 시각 비교는 쓰지 않는다.
+latest_run_id() { # <workflow> <title> — 같은 제목 run 중 가장 큰 databaseId (없으면 0)
+  local ids
+  ids=$(gh run list --workflow "$1" --limit 30 --json databaseId,displayTitle     --jq ".[] | select(.displayTitle==\"$2\") | .databaseId") || return 1
+  sort -n <<<"$ids" | tail -1 | grep . || echo 0
+}
+
 dispatch_and_watch() {
   local workflow="$1" title="$2"
   shift 2
-  local since json obj id t c best="" url
-  since=$(date -u -d '60 seconds ago' +%Y-%m-%dT%H:%M:%SZ)
+  local baseline best=0 url
+  baseline=$(latest_run_id "$workflow" "$title") || fail "$workflow 실행 목록을 조회하지 못했습니다"
   gh workflow run "$workflow" --ref main "$@" || fail "$workflow 실행 요청에 실패했습니다"
   for _ in $(seq 1 "${DISPATCH_TRIES:-30}"); do
     sleep "${DISPATCH_POLL_SLEEP:-5}"
-    json=$(gh run list --workflow "$workflow" --limit 30 --json databaseId,displayTitle,createdAt) || json=""
-    best=""
-    while IFS= read -r obj; do
-      id=$(sed -n 's/.*"databaseId":\([0-9]*\).*/\1/p' <<<"$obj")
-      t=$(sed -n 's/.*"displayTitle":"\([^"]*\)".*/\1/p' <<<"$obj")
-      c=$(sed -n 's/.*"createdAt":"\([^"]*\)".*/\1/p' <<<"$obj")
-      [ -n "$id" ] || continue
-      [ "$t" = "$title" ] || continue
-      [[ "$c" < "$since" ]] && continue
-      if [ -z "$best" ] || [ "$id" -gt "$best" ]; then best="$id"; fi
-    done < <(grep -o '{[^}]*}' <<<"$json" || true)
-    [ -n "$best" ] && break
+    best=$(latest_run_id "$workflow" "$title") || best=0
+    [ "$best" -gt "$baseline" ] && break
   done
-  [ -n "$best" ] || fail "'$title' 실행을 찾지 못했습니다"
+  [ "$best" -gt "$baseline" ] || fail "'$title' 실행을 찾지 못했습니다"
   url=$(gh run view "$best" --json url --jq .url 2>/dev/null || true)
   echo "$workflow 실행 중 ($title): $url"
   gh run watch "$best" --exit-status --interval 30 || fail "$workflow ($title) 실패 — 위 링크에서 로그 확인"

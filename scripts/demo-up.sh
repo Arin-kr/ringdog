@@ -27,7 +27,8 @@ check_capacity() {
     [ "$name" = "$CLUSTER" ] || count=$((count + 1))
   done
   if [ "$count" -ge "$MAX_ENVS" ]; then
-    confirm "경고: 이미 ${count}개 환경이 떠 있습니다. VPC 한도(리전당 5개)에 걸려 apply가 실패할 수 있습니다. 계속할까요?"
+    echo "경고: 이미 ${count}개 환경이 떠 있습니다. VPC 한도(리전당 5개)에 걸려 apply가 실패할 수 있습니다."
+    confirm "계속할까요?"
   fi
 }
 
