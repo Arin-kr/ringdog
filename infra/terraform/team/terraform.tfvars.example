@@ -1,0 +1,7 @@
+# 복사해서 terraform.tfvars로 사용한다(terraform.tfvars는 gitignore 대상).
+github_repos = {
+  dev   = "arin-kr/ringdog"
+  share = "mzc-isv-group/ringdog-demo"
+}
+
+datadog_external_id = ""

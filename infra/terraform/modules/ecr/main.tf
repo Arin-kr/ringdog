@@ -10,12 +10,12 @@ resource "aws_ecr_repository" "this" {
   name                 = each.value
   image_tag_mutability = "MUTABLE"
 
-  # This demo env is destroyed/recreated between sessions (see envs/demo
+  # (force_delete 기본 true) This demo env is destroyed/recreated between sessions (see envs/demo
   # README), and by the time that happens the repo always has images in it
   # from CD pushes — without this, `terraform destroy` fails with
   # RepositoryNotEmptyException and leaves the repos (and everything that
   # implicitly depends on this module's state) stuck.
-  force_delete = true
+  force_delete = var.force_delete
 
   image_scanning_configuration {
     scan_on_push = true
@@ -44,6 +44,19 @@ resource "aws_ecr_lifecycle_policy" "expire_untagged" {
       action = {
         type = "expire"
       }
+      },
+      {
+        rulePriority = 2
+        description  = "Keep only the latest ${var.keep_tagged_images} tagged images"
+        selection = {
+          tagStatus      = "tagged"
+          tagPatternList = ["*"]
+          countType      = "imageCountMoreThan"
+          countNumber    = var.keep_tagged_images
+        }
+        action = {
+          type = "expire"
+        }
     }]
   })
 }
