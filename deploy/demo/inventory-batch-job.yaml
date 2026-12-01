@@ -1,4 +1,4 @@
-# 시나리오 ① 세일가 반영 배치. deploy/demo/demo-control.sh의 render_batch_job이 자리표시자(JOB_NAME·MODE·IMAGE·VERSION·DELAY·DEADLINE)를 치환한다.
+# 시나리오 ① 세일가 반영 배치. deploy/demo/demo-control.sh의 render_batch_job이 자리표시자(JOB_NAME·MODE·IMAGE·VERSION·DD_ENV·DELAY·DEADLINE)를 치환한다.
 # backoffLimit 0: 2차 대처로 세션을 끊으면 재시도 없이 Failed로 끝나야 한다 (다시 떠서 락을 또 잡으면 안 됨).
 # Job 이름: 장애 모드는 원인을 암시하지 않도록 inventory-batch, 안전 모드는 inventory-batch-safe. 모드는 batch-mode 라벨로 구분한다.
 apiVersion: batch/v1
@@ -9,7 +9,7 @@ metadata:
   labels:
     app: inventory-batch
     batch-mode: __MODE__
-    tags.datadoghq.com/env: "demo"
+    tags.datadoghq.com/env: "__DD_ENV__"
     tags.datadoghq.com/service: "inventory-batch"
     tags.datadoghq.com/version: "__VERSION__"
 spec:
@@ -21,7 +21,7 @@ spec:
       labels:
         app: inventory-batch
         batch-mode: __MODE__
-        tags.datadoghq.com/env: "demo"
+        tags.datadoghq.com/env: "__DD_ENV__"
         tags.datadoghq.com/service: "inventory-batch"
         tags.datadoghq.com/version: "__VERSION__"
       annotations:
@@ -46,7 +46,7 @@ spec:
             - name: DATABASE_URL
               value: "$(BASE_DATABASE_URL)&application_name=inventory-batch"
             - name: DD_ENV
-              value: "demo"
+              value: "__DD_ENV__"
             - name: DD_SERVICE
               value: "inventory-batch"
             - name: DD_VERSION

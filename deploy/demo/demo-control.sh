@@ -2,6 +2,8 @@
 # 시나리오 ① 시연 조작. .github/workflows/demo-control.yml이 실행한다.
 # 사용: demo-control.sh <seed|start|spike|inject|mitigate|fix-index|reset|stop> [widget|session]
 #   mitigate만 두 번째 인자를 쓴다: widget = 1차 대처(위젯 OFF), session = 2차 대처(배치 세션 종료 + 안전 모드 재실행)
+#   환경변수 ENV_ID(필수, 워크플로가 넣음)와 DD_ENV(= demo-<ENV_ID>, 배치 Job의 Datadog env)가 필요하다
+#   시연 PR 브랜치 이름은 `demo/fix-index-<env_id>-...` (reset은 자기 env_id 접두어의 PR만 닫는다)
 #   seed / mitigate session / fix-index / reset은 DB_HOST·DB_USER·DB_PASS·DB_NAME 환경변수가 필요하다 (워크플로가 넣어 줌)
 set -euo pipefail
 
@@ -18,6 +20,7 @@ batch_job_name() {
 # render_batch_job <fault|safe> <image> → Job YAML (stdout)
 render_batch_job() {
   local mode="$1" image="$2" delay deadline job_name
+  : "${DD_ENV:?DD_ENV required (예: demo-<env_id>)}"
   job_name=$(batch_job_name "$mode")
   if [ "$mode" = "fault" ]; then
     delay=180
@@ -30,6 +33,7 @@ render_batch_job() {
       -e "s|__MODE__|${mode}|g" \
       -e "s|__IMAGE__|${image}|g" \
       -e "s|__VERSION__|${image##*:}|g" \
+      -e "s|__DD_ENV__|${DD_ENV}|g" \
       -e "s|__DELAY__|${delay}|g" \
       -e "s|__DEADLINE__|${deadline}|g" \
       "$DEMO_DIR/inventory-batch-job.yaml"
@@ -135,15 +139,25 @@ start_batch() {
   render_batch_job "$mode" "$image" | kubectl apply -f -
 }
 
-# 시연 중 MCP가 만든 인덱스 PR(demo/fix-index-*)을 닫고 브랜치를 지운다. GH_TOKEN 필요 (워크플로가 넣어 줌).
+# demo_pr_prefix <env_id> → 이 환경의 시연 PR 브랜치 접두어. MCP 인덱스 PR 브랜치 이름은 이 접두어로 시작해야 한다.
+demo_pr_prefix() {
+  echo "demo/fix-index-${1}-"
+}
+
+# 시연 중 MCP가 만든 이 환경의 인덱스 PR(demo/fix-index-<env_id>-*)만 닫고 브랜치를 지운다. GH_TOKEN 필요 (워크플로가 넣어 줌).
+# ENV_ID가 비면 다른 사람 PR까지 건드릴 수 있으므로 실패한다.
 close_demo_prs() {
+  : "${ENV_ID:?ENV_ID required (시연 PR 정리 범위)}"
   if [ -z "${GH_TOKEN:-}" ]; then
     echo "GH_TOKEN 없음 — 시연 PR 정리를 건너뜁니다"
     return 0
   fi
-  gh pr list --state open --json number,headRefName \
-    --jq '.[] | select(.headRefName | startswith("demo/fix-index-")) | .number' |
-    while read -r pr; do
+  local prefix
+  prefix=$(demo_pr_prefix "$ENV_ID")
+  # 필터는 bash에서 한다 (접두어 일치만 닫음)
+  gh pr list --state open --json number,headRefName --jq '.[] | "\(.number) \(.headRefName)"' |
+    while read -r pr branch; do
+      [[ "$branch" == "$prefix"* ]] || continue
       gh pr close "$pr" --delete-branch --comment "demo-control reset: 시연용 PR이라 머지하지 않고 닫습니다."
     done
 }

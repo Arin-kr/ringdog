@@ -65,7 +65,7 @@
 | 4:00 | 탐지 + AI 1차 조사 | Slack 알림 (Composite) → Bits AI SRE 결과 | "사용자 체감과 서버 양쪽에서 확인될 때만 알립니다. AI가 먼저 방향을 잡아 줍니다" |
 | 6:00 | 첫 번째 원인 | DBM Top Query → Explain Plan, Bits Chat Q1 | "인기상품 쿼리가 DB CPU를 다 쓰고 있습니다" |
 | 9:00 | 1차 대처 (완화) | Slack "인기상품 API 지연 지속" → **[위젯 OFF]** | "롤백이 아닙니다. 같은 버전 그대로 기능 스위치만 끕니다. DB CPU가 내려갑니다" |
-| 11:00 | 원인 ① 근본 수정 | Claude Code + MCP 프롬프트 → 인덱스 마이그레이션 PR (`demo/fix-index-<날짜>`) | "DBM의 Explain Plan을 근거로 AI가 인덱스 수정안을 만듭니다" |
+| 11:00 | 원인 ① 근본 수정 | Claude Code + MCP 프롬프트 → 인덱스 마이그레이션 PR (브랜치 이름은 `demo/fix-index-<env_id>-...`. `reset`은 자기 env_id 접두어의 PR만 닫음) | "DBM의 Explain Plan을 근거로 AI가 인덱스 수정안을 만듭니다" |
 | 14:00 | 수정 적용 | Slack **[인덱스 적용 후 위젯 ON]** | "같은 인덱스를 적용하고 위젯을 다시 켰습니다. Index Scan으로 바뀌었고 DB도 안정적입니다. 이제 해결됐을까요?" |
 | 16:00 | 그런데 결제는 여전히 실패 | RUM frustration 세션 → Replay | "인기상품은 빨리 뜨는데, 고객은 아직도 결제 버튼을 누르고 있습니다" |
 | 18:00 | 서비스 지연 | checkout 트레이스 + 연결 로그 | "DB에서 계산하는 게 아니라 기다리고 있습니다" |

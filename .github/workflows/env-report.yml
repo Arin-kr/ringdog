@@ -1,0 +1,63 @@
+name: env-report
+
+# 평일 18:00 KST(= 09:00 UTC)에 살아 있는 데모 환경(EKS ringdog-*)을 모아 알린다.
+# 비용 환경을 안 지우고 퇴근하는 일을 막기 위한 알림 전용이다. 삭제는 하지 않는다.
+# 팀 저장소에서만 돈다 (공개 저장소·포크에서는 job이 건너뛰어진다).
+on:
+  schedule:
+    - cron: "0 9 * * 1-5"
+  workflow_dispatch:
+
+env:
+  AWS_REGION: ap-northeast-2
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  report:
+    if: github.repository == 'mzc-isv-group/ringdog-demo'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Collect running demo environments
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          set -euo pipefail
+          now=$(date +%s)
+          lines=""
+          count=0
+          for name in $(aws eks list-clusters --query 'clusters[?starts_with(@, `ringdog-`)]' --output text); do
+            owner=$(aws eks describe-cluster --name "$name" --query 'cluster.tags.Owner' --output text)
+            created=$(aws eks describe-cluster --name "$name" --query 'cluster.createdAt' --output text)
+            created_epoch=$(date -d "$created" +%s)
+            hours=$(( (now - created_epoch) / 3600 ))
+            lines+="- ${name} (Owner: ${owner}, 생성 후 ${hours}시간 경과)"$'\n'
+            count=$((count + 1))
+          done
+
+          if [ "$count" -eq 0 ]; then
+            msg="실행 중인 데모 환경이 없습니다."
+          else
+            msg="실행 중인 데모 환경 ${count}개. 쓰지 않으면 demo-down으로 내려 주세요."$'\n'"${lines}"
+          fi
+
+          {
+            echo "## 데모 환경 현황"
+            echo
+            echo "$msg"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ -n "$SLACK_WEBHOOK_URL" ]; then
+            payload=$(printf '%s' "$msg" | jq -Rs '{text: .}')
+            curl -sf -X POST -H 'Content-Type: application/json' -d "$payload" "$SLACK_WEBHOOK_URL"
+          else
+            echo "SLACK_WEBHOOK_URL 없음 — job summary에만 기록했습니다."
+          fi

@@ -6,6 +6,7 @@ DIR="$(cd "$(dirname "$0")/.." && pwd)"
 source "$DIR/demo-control.sh"
 fail() { echo "FAIL: $*"; exit 1; }
 
+export DD_ENV=demo-arin
 out=$(render_batch_job fault reg.example/ringdog-backend-api:abc123)
 echo "$out" | grep -qx '  name: inventory-batch' || fail "fault job name must be exactly inventory-batch"
 echo "$out" | grep -q 'backoffLimit: 0' || fail "no retry after session kill"
@@ -86,5 +87,46 @@ if command -v helm >/dev/null 2>&1; then
 else
   echo "SKIP: helm 없음, helm template 검사 건너뜀"
 fi
+
+# 배치 Job의 Datadog env는 DD_ENV 환경변수에서 온다 (하드코딩 demo 금지)
+out=$(render_batch_job fault reg.example/ringdog-backend-api:abc123)
+[ "$(echo "$out" | grep -c 'tags.datadoghq.com/env: "demo-arin"')" -eq 2 ] || fail "UST env 라벨 2곳이 DD_ENV여야 함"
+echo "$out" | grep -A1 'name: DD_ENV' | grep -q 'value: "demo-arin"' || fail "DD_ENV 컨테이너 env가 DD_ENV여야 함"
+echo "$out" | grep -q '__' && fail "unreplaced placeholder (DD_ENV)"
+( unset DD_ENV; render_batch_job fault reg.example/ringdog-backend-api:abc123 >/dev/null 2>&1 ) && fail "DD_ENV 비면 렌더 실패해야 함"
+
+# 시연 PR 정리는 자기 env_id 접두어만 닫는다
+[ "$(demo_pr_prefix arin)" = "demo/fix-index-arin-" ] || fail "demo_pr_prefix"
+calls=$(bash -c 'source "$1"; export GH_TOKEN=x ENV_ID=arin
+  gh() {
+    if [ "$1 $2" = "pr list" ]; then
+      printf "1 demo/fix-index-arin-1
+2 demo/fix-index-minsu-1
+3 demo/fix-index-arin2-1
+"
+    else echo "gh $*"; fi
+  }
+  close_demo_prs' _ "$DIR/demo-control.sh" 2>&1) || fail "close_demo_prs 실패: $calls"
+[ "$(echo "$calls" | grep -c '^gh pr close')" -eq 1 ] || fail "arin PR 1건만 닫아야 함: $calls"
+echo "$calls" | grep -q '^gh pr close 1 ' || fail "닫는 PR은 #1"
+rc=0; out=$(bash -c 'source "$1"; export GH_TOKEN=x; unset ENV_ID; gh() { echo "gh $*"; }; close_demo_prs' _ "$DIR/demo-control.sh" 2>&1) || rc=$?
+[ "$rc" -ne 0 ] || fail "ENV_ID 없으면 PR 정리 실패해야 함"
+echo "$out" | grep -q '^gh pr close' && fail "ENV_ID 없으면 아무것도 닫으면 안 됨"
+
+# 워크플로 정적 검사 (저장소 리터럴 mzc-isv-group/ringdog-demo와 ringdog-demo-eks-admin은 제외)
+WF="$ROOT/.github/workflows"
+if grep -hE 'ringdog-demo|ringdog-products|env:demo"' "$WF"/*.yml | sed -e 's|mzc-isv-group/ringdog-demo||g' -e 's|ringdog-demo-eks-admin||g' | grep -qE 'ringdog-demo|ringdog-products|env:demo"'; then
+  fail "워크플로에 환경 하드코딩 남음"
+fi
+grep -qE '^  push:' "$WF/cd.yml" && fail "cd.yml에 push 트리거 있음"
+grep -q ':latest' "$WF/cd.yml" && fail "cd.yml에 latest 태그"
+for w in cd demo-control; do
+  grep -q 'env_id:' "$WF/$w.yml" || fail "$w.yml에 env_id 입력 없음"
+  grep -q '^run-name:.*inputs.env_id' "$WF/$w.yml" || fail "$w.yml run-name에 env_id 없음"
+  grep -qF -e '-${{ inputs.env_id }}' "$WF/$w.yml" || fail "$w.yml concurrency에 env_id 없음"
+done
+grep -qxF 'run-name: cd ${{ inputs.env_id }}' "$WF/cd.yml" || fail "cd run-name 계약"
+grep -qxF 'run-name: demo-control ${{ inputs.env_id }} ${{ inputs.action }}' "$WF/demo-control.yml" || fail "demo-control run-name 계약"
+grep -q "github.repository == 'mzc-isv-group/ringdog-demo'" "$WF/env-report.yml" || fail "env-report 저장소 가드"
 
 echo "ALL PASS"
