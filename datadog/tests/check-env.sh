@@ -26,6 +26,33 @@ for (const f of monitors) {
   if (!m.query.includes('env:demo-*')) bad(`${f} query 에 env:demo-* 없음`);
   if (!(m.type === "rum alert" ? m.query.includes(".by(\"env\")") : m.query.includes("by {env}"))) bad(`${f} query 에 env group-by 없음`);
 }
+
+// (a)(b) 대시보드: 모든 metrics 쿼리가 템플릿 변수를 쓰고, 선언한 변수는 모두 어떤 쿼리에서 쓰인다
+const VARS = ["$env", "$dbinstanceidentifier", "$kube_cluster_name"];
+const walk = (o, cb) => { if (Array.isArray(o)) o.forEach(x => walk(x, cb)); else if (o && typeof o === "object") { cb(o); Object.values(o).forEach(x => walk(x, cb)); } };
+for (const f of dashboards) {
+  const d = parsed[f]; if (!d) continue;
+  const used = new Set();
+  walk(d, (o) => {
+    if (o.data_source === "metrics" && typeof o.query === "string") {
+      const hit = VARS.filter(v => o.query.includes(v));
+      hit.forEach(v => used.add(v));
+      if (!hit.length) bad(`${f} metrics 쿼리에 템플릿 변수 없음: ${o.query}`);
+    }
+    if (typeof o.query === "string" || typeof o.q === "string") VARS.forEach(v => { if ((o.query || o.q || "").includes(v)) used.add(v); });
+  });
+  for (const v of d.template_variables || []) if (!used.has("$" + v.name)) bad(`${f} 선언한 템플릿 변수 ${v.name} 를 쓰는 쿼리 없음`);
+}
+// (c) composite 의 자식 모니터 둘 다 env 로 그룹핑
+const comp = parsed["datadog\monitors\composite-checkout.json"] || parsed["datadog/monitors/composite-checkout.json"];
+if (comp) {
+  const kids = { "<RUM_CHECKOUT_SLOW_ID>": "rum-checkout-slow.json", "<APM_CHECKOUT_P95_ID>": "apm-checkout-p95.json" };
+  for (const [id, file] of Object.entries(kids)) {
+    if (!comp.query.includes(id)) bad(`composite query 에 ${id} 없음`);
+    const k = JSON.parse(fs.readFileSync("datadog/monitors/" + file, "utf8"));
+    if (!(k.query.includes("by {env}") || k.query.includes(".by(\"env\")"))) bad(`composite 자식 ${file} 이 env 로 그룹핑되지 않음`);
+  }
+}
 console.log(fail ? `FAILED (${fail})` : 'PASS');
 process.exit(fail ? 1 : 0);
 JS

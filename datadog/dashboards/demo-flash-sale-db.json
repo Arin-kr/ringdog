@@ -16,7 +16,7 @@
                 "response_format": "timeseries", "display_type": "line"
               }],
               "markers": [{ "value": "y = 3", "display_type": "error dashed", "label": "모니터 3초" }],
-              "events": [{ "q": "source:kubernetes kube_namespace:ringdog kube_kind:job" }]
+              "events": [{ "q": "source:kubernetes $kube_cluster_name kube_namespace:ringdog kube_kind:job" }]
             },
             "layout": { "width": 6, "height": 3 }
           },
@@ -31,7 +31,7 @@
                 "formulas": [{ "formula": "100 * err / hits", "alias": "에러율 %" }],
                 "response_format": "timeseries", "display_type": "bars"
               }],
-              "events": [{ "q": "source:kubernetes kube_namespace:ringdog kube_kind:job" }]
+              "events": [{ "q": "source:kubernetes $kube_cluster_name kube_namespace:ringdog kube_kind:job" }]
             },
             "layout": { "width": 6, "height": 3 }
           }
@@ -106,7 +106,7 @@
                 "formulas": [{ "formula": "blocking", "alias": "블로킹(30초+)" }, { "formula": "blocked", "alias": "막힌 세션" }],
                 "response_format": "timeseries", "display_type": "line"
               }],
-              "events": [{ "q": "source:kubernetes kube_namespace:ringdog kube_kind:job" }]
+              "events": [{ "q": "source:kubernetes $kube_cluster_name kube_namespace:ringdog kube_kind:job" }]
             },
             "layout": { "width": 4, "height": 3 }
           }
@@ -122,8 +122,8 @@
               "type": "timeseries", "title": "backend-api Pod 수 (HPA)", "show_legend": true, "legend_layout": "horizontal",
               "requests": [{
                 "queries": [
-                  { "data_source": "metrics", "name": "avail", "query": "avg:kubernetes_state.deployment.replicas_available{kube_namespace:ringdog,kube_deployment:backend-api}" },
-                  { "data_source": "metrics", "name": "desired", "query": "avg:kubernetes_state.deployment.replicas_desired{kube_namespace:ringdog,kube_deployment:backend-api}" }
+                  { "data_source": "metrics", "name": "avail", "query": "avg:kubernetes_state.deployment.replicas_available{$kube_cluster_name,kube_namespace:ringdog,kube_deployment:backend-api}" },
+                  { "data_source": "metrics", "name": "desired", "query": "avg:kubernetes_state.deployment.replicas_desired{$kube_cluster_name,kube_namespace:ringdog,kube_deployment:backend-api}" }
                 ],
                 "formulas": [{ "formula": "avail", "alias": "사용 가능" }, { "formula": "desired", "alias": "목표" }],
                 "response_format": "timeseries", "display_type": "line"
