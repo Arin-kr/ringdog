@@ -4,11 +4,11 @@ Datadog에 만든 모니터·대시보드를 JSON으로 보관합니다. `id`·`
 
 | 파일 | Datadog 이름 | 용도 |
 |---|---|---|
-| `monitors/rum-checkout-slow.json` | `[RingDog demo] RUM 결제 지연` | [결제하기] 클릭 처리 시간 5분 평균 > 1.5초 (사용자 체감) |
-| `monitors/apm-checkout-p95.json` | `[RingDog demo] APM checkout p95` | checkout p95 > 3초 (서버) |
-| `monitors/composite-checkout.json` | `[RingDog demo] 결제 장애 (Composite)` | 위 두 모니터 AND → Slack 사람 알림 + Bits AI SRE 자동 조사 |
-| `monitors/trending-p95.json` | `[RingDog demo] 인기상품 API 지연 지속` | 원인 ① 트리거 (자동 대처 연결은 선택, 개발 repo) |
-| `monitors/db-blocking-sessions.json` | `[RingDog demo] DB 블로킹 세션 지속` | 원인 ② 트리거 (자동 대처 연결은 선택, 개발 repo) |
+| `monitors/rum-checkout-slow.json` | `[RingDog demo {{env.name}}] RUM 결제 지연` | [결제하기] 클릭 처리 시간 5분 평균 > 1.5초 (사용자 체감) |
+| `monitors/apm-checkout-p95.json` | `[RingDog demo {{env.name}}] APM checkout p95` | checkout p95 > 3초 (서버) |
+| `monitors/composite-checkout.json` | `[RingDog demo {{env.name}}] 결제 장애 (Composite)` | 위 두 모니터 AND → Slack 사람 알림 + Bits AI SRE 자동 조사 |
+| `monitors/trending-p95.json` | `[RingDog demo {{env.name}}] 인기상품 API 지연 지속` | 원인 ① 트리거 (자동 대처 연결은 선택, 개발 repo) |
+| `monitors/db-blocking-sessions.json` | `[RingDog demo {{env.name}}] DB 블로킹 세션 지속` | 원인 ② 트리거 (자동 대처 연결은 선택, 개발 repo) |
 | `dashboards/demo-flash-sale-db.json` | `[RingDog demo] 01 타임세일 DB 병목` | 시연 대시보드 |
 | `dashboards/rum-visitors.json` | `[RingDog demo] RUM 대고객 서비스 방문자` | RUM 방문자 수 카운팅(UV·방문·PV, k6 봇 제외). 카운팅 기준은 대시보드 맨 아래 노트 |
 

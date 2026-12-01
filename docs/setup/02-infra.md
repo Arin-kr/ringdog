@@ -163,6 +163,6 @@ env 두 개를 동시에 올려 서로 영향이 없는지 확인합니다. 순�
 | `Error acquiring the state lock` | 이전 실행이 비정상 종료되어 락이 남음. **다른 사람이 실행 중이 아닌지 먼저 확인**한 뒤 `terraform force-unlock <LOCK_ID>` |
 | `timeout while waiting for plugin to start` | WSL에서 `/mnt/c`·`/mnt/d` 경로로 실행. WSL 내부 경로로 clone해서 실행 |
 | `x509: certificate signed by unknown authority` | 사내 TLS 검사. [사전 준비 1-4](./01-prerequisites.md#1-4-사내망tls-검사-환경인-경우) 참고 |
-| destroy가 VPC/서브넷에서 멈춤 | Ingress(ALB)를 먼저 지우지 않음. AWS 콘솔에서 `k8s-ringdog-*` ALB와 대상 그룹을 삭제 후 다시 `terraform destroy` |
+| destroy가 VPC/서브넷에서 멈춤 | Ingress(ALB)를 먼저 지우지 않음. `bash scripts/demo-down.sh <env_id>`를 다시 실행(ALB 정리 포함). 콘솔에서 직접 지울 때는 모든 환경의 ALB 이름이 `k8s-ringdog-*`로 같아 팀원 ALB까지 지울 수 있으니, 태그 `elbv2.k8s.aws/cluster=ringdog-<env_id>`가 붙은 리소스만 삭제 |
 | `no IAM Role found` (`data.aws_iam_role.team_eks_admin`) | team 스택이 아직 없음. 2-2절 team 스택 apply 후 다시 실행 |
 | 실행이 중간에 끊김 | 출력이 없어도 리소스는 생성/삭제되고 있었을 수 있음. 위 "삭제 후 확인" 명령으로 실제 상태 확인 후 다시 실행 |

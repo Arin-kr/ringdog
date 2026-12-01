@@ -19,7 +19,7 @@
 - env_id 규칙: `^[a-z][a-z0-9]{1,11}$`(2~12자). 필수 입력이며 IAM 이름에서 자동 생성하지 않는다.
 - 리소스 이름: `ringdog-<id>`(EKS·RDS·MSK·OpenSearch 공통), 그 외는 모듈의 `${project_name}-${environment}` 규칙에 `environment = env_id`를 넣어 만든다(예: `ringdog-<id>-backend-api-irsa`, Secret `ringdog-<id>/rds/credentials`).
 - Datadog 태그: `env:demo-<id>`. Agent `clusterName`: `ringdog-<id>`.
-- 배포 Role: repo마다 하나, 이름 `ringdog-gha-deploy-<key>`(key 예: `dev`, `share`). 각 Role은 자기 repo의 `ref:refs/heads/main`과 `pull_request`만 신뢰한다.
+- 배포 Role: repo마다 하나, 이름 `ringdog-gha-deploy-<key>`(key 예: `dev`, `share`). 각 Role은 자기 repo의 `ref:refs/heads/main`과 `pull_request`만 신뢰한다. (보안 판단으로 변경됨: 신뢰 sub는 main만 허용하고 ci.yml에는 AWS 단계가 없다 — 아래 이력은 그대로 둔다.)
 - Datadog Workflow 자동 대처는 범위 밖이다(공유 repo에 넣지 않음). 수동 `demo-control` 대처만 다룬다.
 - Terraform은 WSL 내부 경로에서 실행하고, 사내망 때문에 `export SSL_CERT_FILE=~/certs/ca-bundle.pem`을 쓴다. WSL 명령에 `$`가 들어가면 스크립트 파일로 써서 `MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu -- bash -l <파일>`로 실행한다.
 

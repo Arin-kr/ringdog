@@ -92,7 +92,7 @@
 - [ ] 직전 시연 흔적이 있으면 `demo-control.sh <id> reset` (인덱스 없음, 위젯 OFF, 배치 Job 없음, 시연 PR 닫힘)
 - [ ] 평시 트래픽 확인만: APM 요청량, RUM 세션, DBM 쿼리 수신 (demo-up이 켜 둠)
 - [ ] 모니터 상태 OK, 열린 알람 없음
-- [ ] ⚠️ **시연 중에는 main에 push하지 않기** — cd.yml이 Helm을 기본값으로 다시 배포해 위젯 플래그·트래픽 설정이 초기화됨
+- [ ] ⚠️ **시연 중에는 cd.yml을 다시 실행하지 않기** (main push로는 안 돌지만 수동 실행·demo-up 재실행도 마찬가지) — Helm을 기본값으로 다시 배포해 위젯 플래그·트래픽 설정이 초기화됨
 - [ ] Datadog 탭(대시보드 `env` 변수를 `demo-<id>`로, RUM·APM·DBM·Infra·Bits AI), Slack, Claude Code 미리 열기
 
 ## 5. 리셋 절차

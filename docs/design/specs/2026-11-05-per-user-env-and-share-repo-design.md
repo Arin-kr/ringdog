@@ -54,7 +54,7 @@
 
 - `envs/demo`는 같은 S3 버킷에 **key를 env별로** 둔다: `terraform init -backend-config="key=envs/<id>/terraform.tfstate"`. 잠금도 key별이라 동시 실행 가능.
 - `envs/demo`의 이름 변수(`cluster_name`, `opensearch_domain_name` 등)는 `env_id` 하나에서 만든다(`locals`). 기존 기본값 `ringdog-demo`/`ringdog-products`는 없앤다(지금 환경이 모두 내려가 있어 이전 불필요).
-- **GitHub OIDC provider는 `team/`으로 옮긴다(계정에 1개).** 배포 Role은 **repo마다 따로** 만든다(사용자 결정: 개발 repo와 공유 repo를 완전히 분리). 이름은 `ringdog-gha-deploy-ringdog`(개발 repo), `ringdog-gha-deploy-ringdog-demo`(공유 repo) 식으로 한다(빌더가 확정). 각 Role은 자기 repo의 `main` + `pull_request`만 신뢰한다. 권한은 `ringdog-*` 리소스에 대해 지금 정책과 같은 범위. 한쪽 repo를 없앨 때는 그 Role만 지우면 된다. `create_github_oidc_provider` 토글(현재 미커밋 변경)은 필요 없어지므로 정리한다.
+- **GitHub OIDC provider는 `team/`으로 옮긴다(계정에 1개).** 배포 Role은 **repo마다 따로** 만든다(사용자 결정: 개발 repo와 공유 repo를 완전히 분리). 이름은 `ringdog-gha-deploy-ringdog`(개발 repo), `ringdog-gha-deploy-ringdog-demo`(공유 repo) 식으로 한다(빌더가 확정). 각 Role은 자기 repo의 `main` + `pull_request`만 신뢰한다. 권한은 `ringdog-*` 리소스에 대해 지금 정책과 같은 범위. 한쪽 repo를 없앨 때는 그 Role만 지우면 된다. `create_github_oidc_provider` 토글(현재 미커밋 변경)은 필요 없어지므로 정리한다. **[갱신] 보안 판단으로 `main`만 신뢰한다 (`ci.yml`에 AWS 단계 없음). 이 문단과 §9의 "main + pull_request"는 이력이다.**
 - **ECR을 `team/`으로 옮겨 공용**으로 둔다. 같은 커밋이면 이미지가 같으므로 env별 ECR 불필요. 이미지 태그는 지금처럼 커밋 SHA. lifecycle 정책으로 최근 N개(예: 30개)만 유지. *(내 결정)*
 - VPC CIDR: env마다 같아도 서로 연결하지 않으므로 문제없다. 기본 `10.60.0.0/16` 유지. *(내 결정)*
 
@@ -117,7 +117,7 @@
 
 ## 9. 리뷰 반영 — 내 결정 (사용자 검토용)
 
-- **배포 Role 신뢰**: 각 repo Role이 자기 repo의 `main` + `pull_request`를 허용한다. 지금 `ci.yml`이 PR에서 `AWS_ROLE_ARN`을 쓰므로 `main`만 허용하면 CI가 깨진다.
+- **배포 Role 신뢰**: 각 repo Role이 자기 repo의 `main` + `pull_request`를 허용한다. 지금 `ci.yml`이 PR에서 `AWS_ROLE_ARN`을 쓰므로 `main`만 허용하면 CI가 깨진다. **[갱신] 보안 판단으로 `main`만 신뢰하도록 확정했다 (`ci.yml`에는 AWS 단계가 없음).**
 - **권한 격리 수준**: 실수 방지만 한다. 팀원 대부분이 AWS admin이라 Role을 env별로 나눠도 실제 격리 효과가 없다. repo별 배포 Role이 각각 `ringdog-*` 리소스 전체를 다룬다. 남의 env를 건드리지 않는 장치는 env_id 입력·확인 출력·이름 규칙이다.
 - **tfvars**: 팀원 PC에는 `terraform.tfvars`가 없어도 동작해야 한다. `github_repo`는 `team/` 스택으로 옮기고(`github_repos` 목록), `envs/demo`에는 필수 변수를 남기지 않는다. 나머지는 기본값으로 둔다.
 - **EKS access entry**: 배포 Role과 팀 EKS 관리자 Role의 access entry는 `envs/demo`에 남긴다. Role 자체는 `team/`의 것을 이름으로 조회한다.
