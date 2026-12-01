@@ -66,6 +66,46 @@ printf 'old\n' >"$FIXOK/stale.txt"
 check "origin 일치(ssh)면 성공" run_real "$FIXOK"
 EXPECT="release: $(git -C "$FIX" rev-parse --short HEAD)"
 check "기존 파일 교체 + 커밋 생성" test ! -e "$FIXOK/stale.txt" -a -f "$FIXOK/README.md" -a "$(git -C "$FIXOK" log --format=%s -1 2>/dev/null)" = "$EXPECT"
+
+echo "== 대상 경로 보호 =="
+# 비어 있지 않은 non-git 디렉터리는 dry-run이어도 거부하고 내용을 건드리지 않는다.
+NE="$WORK/nonempty"; mkdir -p "$NE"; printf 'keep\n' >"$NE/precious.txt"
+dry() { SRC_ROOT="$FIX" SHARE_MANIFEST="$WORK/m.txt" bash "$EXPORT" "$@" >"$WORK/d.log" 2>&1; }
+check_fail "비어 있지 않은 non-git 대상은 dry-run도 거부" dry "$NE" --dry-run
+check "거부된 대상은 그대로" test -f "$NE/precious.txt"
+# 상위/하위/동일/심볼릭 링크 대상은 거부하고 원본이 남는다.
+PARENT="$WORK/parent"; mkdir -p "$PARENT"; git -C "$PARENT" init -q; mkdir -p "$PARENT/dev"
+git -C "$PARENT/dev" init -q; printf 'x\n' >"$PARENT/dev/README.md"; git -C "$PARENT/dev" add README.md
+dev_dry() { SRC_ROOT="$PARENT/dev" SHARE_MANIFEST="$WORK/m.txt" bash "$EXPORT" "$@" >"$WORK/d.log" 2>&1; }
+check_fail "원본의 상위 디렉터리는 거부" dev_dry "$PARENT" --dry-run
+mkdir -p "$PARENT/dev/sub"
+check_fail "원본의 하위 디렉터리는 거부" dev_dry "$PARENT/dev/sub" --dry-run
+check_fail "원본 자신은 거부" dev_dry "$PARENT/dev" --dry-run
+ln -s "$PARENT/dev" "$WORK/link-to-dev"
+check_fail "원본을 가리키는 심볼릭 링크는 거부" dev_dry "$WORK/link-to-dev" --dry-run
+check "거부 후 원본 보존" test -f "$PARENT/dev/README.md" -a -d "$PARENT/dev/.git"
+
+echo "== 민감값 예외 고정 =="
+# 실제 main.tf의 예외 두 줄(주석, trust policy)을 픽스처 위치에 그대로 옮겨 검사한다.
+REALTF="$SCRIPTS/../infra/terraform/team/main.tf"
+printf 'infra/terraform/team/main.tf\n' >"$WORK/m2.txt"
+tf_run() { # tf_run <변환 sed 식> — 두 줄을 변환해 내보낸다
+  mkdir -p "$FIX/infra/terraform/team"
+  { sed -n 38p "$REALTF"; sed -n 48p "$REALTF"; } | sed -E "$1" >"$FIX/infra/terraform/team/main.tf"
+  git -C "$FIX" add infra/terraform/team/main.tf
+  rm -rf "$WORK/o4"; mkdir -p "$WORK/o4"
+  SRC_ROOT="$FIX" SHARE_MANIFEST="$WORK/m2.txt" bash "$EXPORT" "$WORK/o4" --dry-run >"$WORK/t.log" 2>&1
+}
+check "예외 줄 원문은 통과" tf_run 's/$//'
+check_fail "main.tf의 다른 12자리 ID(같은 모양)는 실패" tf_run 's/[0-9]{12}/111111111111/g'
+check_fail "main.tf 줄 뒤에 내용을 덧붙이면 실패" tf_run 's/$/ extra/'
+# 예외는 main.tf에 한정된다. (ARN 규칙은 항상 12자리 규칙에도 걸리므로 두 규칙을 따로 떼어 낼 수는 없다.)
+printf 'infra/terraform/team/other.tf\n' >"$WORK/m3.txt"
+tf_run 's/$//'; cp "$FIX/infra/terraform/team/main.tf" "$FIX/infra/terraform/team/other.tf"
+git -C "$FIX" add infra/terraform/team/other.tf
+other_run() { rm -rf "$WORK/o5"; mkdir -p "$WORK/o5"; SRC_ROOT="$FIX" SHARE_MANIFEST="$WORK/m3.txt" bash "$EXPORT" "$WORK/o5" --dry-run >"$WORK/t.log" 2>&1; }
+check_fail "다른 파일에 같은 줄이 있으면 실패" other_run
+
 echo
 echo "결과: 통과 $PASS, 실패 $FAILED"
 [ "$FAILED" -eq 0 ]

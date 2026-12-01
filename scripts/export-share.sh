@@ -23,18 +23,28 @@ for arg in "$@"; do
 done
 [ -n "$TARGET" ] || die "사용법: export-share.sh <공유 repo 로컬 clone 경로> [--dry-run]"
 [ -d "$TARGET" ] || die "대상 디렉터리가 없습니다: $TARGET"
-TARGET="$(cd "$TARGET" && pwd)"
-{ [ "$TARGET" != "/" ] && [ "$TARGET" != "$SRC" ]; } || die "대상 경로가 올바르지 않습니다: $TARGET"
+TARGET="$(cd "$TARGET" && pwd -P)"
+SRC="$(cd "$SRC" && pwd -P)"
+# 대상 삭제가 개발 repo나 그 상위/하위, 루트로 번지지 않도록 물리 경로로 비교한다.
+if [ "$TARGET" = "/" ] || [ "$TARGET" = "$SRC" ] || [[ "$SRC/" == "$TARGET/"* ]] || [[ "$TARGET/" == "$SRC/"* ]]; then
+  die "대상 경로가 개발 repo와 겹치거나 상위/하위 경로입니다: $TARGET"
+fi
 [ -f "$MANIFEST" ] || die "manifest가 없습니다: $MANIFEST"
 
-# 1) 대상 검증: dry-run이 아니면 origin이 공유 repo인 git repo여야 한다.
-if [ "$DRY_RUN" -eq 0 ]; then
-  git -C "$TARGET" rev-parse --git-dir >/dev/null 2>&1 || die "대상이 git repo가 아닙니다: $TARGET"
-  [ "$(git -C "$TARGET" rev-parse --show-toplevel)" = "$TARGET" ] || die "대상이 git repo의 최상위 디렉터리가 아닙니다: $TARGET"
+# 1) 대상 검증: origin이 공유 repo인 git repo여야 한다. dry-run은 빈 디렉터리도 허용한다.
+#    비어 있지 않은 non-git 디렉터리는 (dry-run이어도) 내용을 지우기 때문에 거부한다.
+is_share_repo() {
+  git -C "$TARGET" rev-parse --git-dir >/dev/null 2>&1 || return 1
+  [ "$(git -C "$TARGET" rev-parse --show-toplevel)" = "$TARGET" ] || return 1
   ORIGIN="$(git -C "$TARGET" remote get-url origin 2>/dev/null || true)"
-  echo "$ORIGIN" | grep -Eq "$SHARE_REPO_RE" || die "origin이 mzc-isv-group/ringdog-demo가 아닙니다: ${ORIGIN:-<없음>}"
+  echo "$ORIGIN" | grep -Eq "$SHARE_REPO_RE"
+}
+if [ "$DRY_RUN" -eq 1 ] && [ -z "$(find "$TARGET" -mindepth 1 -maxdepth 1 -print -quit)" ]; then
+  :  # 빈 디렉터리: dry-run 허용
+else
+  git -C "$TARGET" rev-parse --git-dir >/dev/null 2>&1 || die "대상이 git repo가 아니거나 비어 있지 않습니다: $TARGET"
+  is_share_repo || die "대상이 git repo 최상위가 아니거나 origin이 mzc-isv-group/ringdog-demo가 아닙니다: ${ORIGIN:-<없음>}"
 fi
-
 # 2) manifest 적용: git ls-files 기준으로 포함/제외 경로 선택
 INC=(); EXC=()
 while IFS= read -r line || [ -n "$line" ]; do
@@ -88,16 +98,36 @@ done < <(find "$TARGET" -name .git -prune -o -type f -name '*.md' -print0)
 HITS=0
 # 예외(정당한 값): infra/terraform/team/main.tf의 Datadog AWS integration 신뢰 정책.
 # 거기 적힌 12자리 계정 ID는 우리 계정이 아니라 Datadog US1이 공개한 AWS 계정이며(교차 계정 assume 대상),
-# External ID로 우리 org만 접근하도록 막혀 있다. 해당 파일의 해당 두 줄 형태만 허용한다.
-ALLOW_RE='^infra/terraform/team/main\.tf:[0-9]+:.*(Datadog US1\(datadoghq\.com\)의 AWS 계정|identifiers = \["arn:aws:iam::[0-9]{12}:root"\])'
-scan() { # scan <설명> <grep 정규식> [제외 glob...]
+# External ID로 우리 org만 접근하도록 막혀 있다. 계정 ID 값을 스크립트에 쓰지 않도록,
+# 해당 파일의 해당 두 줄 전체(CR 제거)의 sha256으로 고정한다. 줄 내용이 조금이라도 바뀌면 검사에 걸린다.
+ALLOW_FILE='infra/terraform/team/main.tf'
+ALLOW_SHA=(
+  fecec7407daad0d5daf9d0c7acb70212034ff361847e073704a4b80e530bb992  # Datadog 계정 설명 주석 줄
+  c62e44881e1950ea3561f9712218a979e368f297f34affc975718171fedfae11  # trust policy identifiers 줄
+)
+is_allowed() { # is_allowed <파일> <줄 내용>
+  [ "$1" = "$ALLOW_FILE" ] || return 1
+  local h s; h="$(printf '%s\n' "$2" | tr -d '\r' | sha256sum | cut -d' ' -f1)"
+  for s in "${ALLOW_SHA[@]}"; do [ "$h" = "$s" ] && return 0; done
+  return 1
+}
+scan() { # scan <설명> <grep 정규식> [제외 glob...]  (grep 종료 코드 1=무일치는 정상, 2 이상은 오류로 실패)
   local desc=$1 re=$2; shift 2
-  local ex=() g out
+  local ex=() g raw rc=0 out="" file rest ln content
   for g in "$@"; do ex+=("--exclude=$g"); done
-  out="$(cd "$TARGET" && grep -rInE --exclude-dir=.git "${ex[@]}" -e "$re" . 2>/dev/null | sed 's|^\./||' | grep -Ev "$ALLOW_RE" | cut -d: -f1,2 || true)"
+  cd "$TARGET" || die "대상 디렉터리로 이동하지 못했습니다: $TARGET"
+  raw="$(grep -rInE --exclude-dir=.git "${ex[@]}" -e "$re" . )" || rc=$?
+  cd "$HERE"
+  [ "$rc" -le 1 ] || die "민감값 검사 중 grep 오류(종료 코드 $rc): $desc"
+  while IFS= read -r hit; do
+    [ -n "$hit" ] || continue
+    hit="${hit#./}"; file="${hit%%:*}"; rest="${hit#*:}"; ln="${rest%%:*}"; content="${rest#*:}"
+    is_allowed "$file" "$content" && continue
+    out+="$file:$ln"$'\n'
+  done <<<"$raw"
   if [ -n "$out" ]; then
     echo "민감값 의심($desc):" >&2
-    echo "$out" | sed 's/^/  /' >&2
+    printf '%s' "$out" | sed 's/^/  /' >&2
     HITS=1
   fi
 }
