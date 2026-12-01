@@ -62,8 +62,7 @@ terraform init && terraform apply
    ```
 2. apply합니다.
    ```bash
-   (cd infra/terraform/team && terraform output -json github_deploy_role_arns)   # repo key별 Role 확인 (계정 ID가 들어 있으므로 gh secret set에만 쓰고 채팅·문서에 붙이지 않음)
-   terraform init && terraform apply
+   (cd infra/terraform/team && terraform init && terraform apply)
    ```
 3. output `github_deploy_role_arns`에서 repo별 Role ARN을 확인해 **각 repo의 GitHub Secret `AWS_ROLE_ARN`**에 등록합니다(repo → Settings → Secrets and variables → Actions). ARN은 문서·채팅에 적지 않습니다. 이 Role은 해당 repo의 `main` 브랜치만 신뢰합니다.
 4. 나머지 Secret(`DD_API_KEY` 등)은 [3-1](./03-deploy.md#3-1-github-secrets-최초-1회-repo-관리자)을 따릅니다.
@@ -149,7 +148,7 @@ env 두 개를 동시에 올려 서로 영향이 없는지 확인합니다. 순�
    bash scripts/demo-control.sh <env_id_A> inject
    bash scripts/demo-control.sh <env_id_A> reset
    ```
-4. 한쪽을 내린 뒤 `bash scripts/demo-list.sh`에 다른 쪽이 남아 있고 그 env의 ALB 주소가 열리는지 확인하고, 나머지도 내립니다.
+4. 한쪽을 내린 뒤 `bash scripts/demo-list.sh`에 다른 쪽이 남아 있고 그 env의 ALB 주소(해당 env `demo-up.sh` 마지막의 `준비 완료: http://<ALB>` 출력)가 열리는지 확인하고, 나머지도 내립니다.
    ```bash
    bash scripts/demo-down.sh <env_id_A>
    bash scripts/demo-list.sh        # B만 남아 있어야 함
