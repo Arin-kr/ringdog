@@ -11,7 +11,7 @@
             "definition": {
               "type": "timeseries", "title": "checkout p95 (초) — 3초 넘으면 APM 모니터", "show_legend": false,
               "requests": [{
-                "queries": [{ "data_source": "metrics", "name": "q", "query": "p95:trace.express.request{env:demo,service:ringdog-backend-api,resource_name:post_/api/orders/checkout}" }],
+                "queries": [{ "data_source": "metrics", "name": "q", "query": "p95:trace.express.request{$env,service:ringdog-backend-api,resource_name:post_/api/orders/checkout}" }],
                 "formulas": [{ "formula": "q", "alias": "checkout p95" }],
                 "response_format": "timeseries", "display_type": "line"
               }],
@@ -25,8 +25,8 @@
               "type": "timeseries", "title": "checkout 에러율 (%)", "show_legend": false,
               "requests": [{
                 "queries": [
-                  { "data_source": "metrics", "name": "err", "query": "sum:trace.express.request.errors{env:demo,service:ringdog-backend-api,resource_name:post_/api/orders/checkout}.as_count()" },
-                  { "data_source": "metrics", "name": "hits", "query": "sum:trace.express.request.hits{env:demo,service:ringdog-backend-api,resource_name:post_/api/orders/checkout}.as_count()" }
+                  { "data_source": "metrics", "name": "err", "query": "sum:trace.express.request.errors{$env,service:ringdog-backend-api,resource_name:post_/api/orders/checkout}.as_count()" },
+                  { "data_source": "metrics", "name": "hits", "query": "sum:trace.express.request.hits{$env,service:ringdog-backend-api,resource_name:post_/api/orders/checkout}.as_count()" }
                 ],
                 "formulas": [{ "formula": "100 * err / hits", "alias": "에러율 %" }],
                 "response_format": "timeseries", "display_type": "bars"
@@ -46,7 +46,7 @@
             "definition": {
               "type": "timeseries", "title": "인기상품 API p95 (초) — 1초 넘으면 1차 트리거", "show_legend": false,
               "requests": [{
-                "queries": [{ "data_source": "metrics", "name": "q", "query": "p95:trace.express.request{env:demo,service:ringdog-backend-api,resource_name:get_/api/products/trending}" }],
+                "queries": [{ "data_source": "metrics", "name": "q", "query": "p95:trace.express.request{$env,service:ringdog-backend-api,resource_name:get_/api/products/trending}" }],
                 "formulas": [{ "formula": "q", "alias": "trending p95" }],
                 "response_format": "timeseries", "display_type": "line"
               }],
@@ -58,7 +58,7 @@
             "definition": {
               "type": "timeseries", "title": "상품 목록 API p95 (초) — 다른 API는 정상인지", "show_legend": false,
               "requests": [{
-                "queries": [{ "data_source": "metrics", "name": "q", "query": "p95:trace.express.request{env:demo,service:ringdog-backend-api,resource_name:get_/api/products}" }],
+                "queries": [{ "data_source": "metrics", "name": "q", "query": "p95:trace.express.request{$env,service:ringdog-backend-api,resource_name:get_/api/products}" }],
                 "formulas": [{ "formula": "q", "alias": "/api/products p95" }],
                 "response_format": "timeseries", "display_type": "line"
               }]
@@ -76,7 +76,7 @@
             "definition": {
               "type": "timeseries", "title": "RDS CPU (%)", "show_legend": false,
               "requests": [{
-                "queries": [{ "data_source": "metrics", "name": "cpu", "query": "avg:aws.rds.cpuutilization{dbinstanceidentifier:ringdog-demo}" }],
+                "queries": [{ "data_source": "metrics", "name": "cpu", "query": "avg:aws.rds.cpuutilization{$dbinstanceidentifier}" }],
                 "formulas": [{ "formula": "cpu", "alias": "CPU %" }],
                 "response_format": "timeseries", "display_type": "line"
               }],
@@ -88,7 +88,7 @@
             "definition": {
               "type": "timeseries", "title": "DB 커넥션 수", "show_legend": false,
               "requests": [{
-                "queries": [{ "data_source": "metrics", "name": "c", "query": "sum:postgresql.connections{env:demo}" }],
+                "queries": [{ "data_source": "metrics", "name": "c", "query": "sum:postgresql.connections{$env}" }],
                 "formulas": [{ "formula": "c", "alias": "connections" }],
                 "response_format": "timeseries", "display_type": "line"
               }]
@@ -100,8 +100,8 @@
               "type": "timeseries", "title": "블로킹 세션 / 막힌 세션", "show_legend": true, "legend_layout": "horizontal",
               "requests": [{
                 "queries": [
-                  { "data_source": "metrics", "name": "blocking", "query": "max:ringdog.db.blocking_sessions{env:demo}" },
-                  { "data_source": "metrics", "name": "blocked", "query": "max:ringdog.db.blocked_sessions{env:demo}" }
+                  { "data_source": "metrics", "name": "blocking", "query": "max:ringdog.db.blocking_sessions{$env}" },
+                  { "data_source": "metrics", "name": "blocked", "query": "max:ringdog.db.blocked_sessions{$env}" }
                 ],
                 "formulas": [{ "formula": "blocking", "alias": "블로킹(30초+)" }, { "formula": "blocked", "alias": "막힌 세션" }],
                 "response_format": "timeseries", "display_type": "line"
@@ -135,7 +135,7 @@
             "definition": {
               "type": "timeseries", "title": "RDS CPU 크레딧 잔고", "show_legend": false,
               "requests": [{
-                "queries": [{ "data_source": "metrics", "name": "cr", "query": "avg:aws.rds.cpucredit_balance{dbinstanceidentifier:ringdog-demo}" }],
+                "queries": [{ "data_source": "metrics", "name": "cr", "query": "avg:aws.rds.cpucredit_balance{$dbinstanceidentifier}" }],
                 "formulas": [{ "formula": "cr", "alias": "credit balance" }],
                 "response_format": "timeseries", "display_type": "line"
               }]
@@ -145,5 +145,10 @@
         ]
       }
     }
+  ],
+  "template_variables": [
+    { "name": "env", "prefix": "env", "default": "demo-*", "available_values": [] },
+    { "name": "dbinstanceidentifier", "prefix": "dbinstanceidentifier", "default": "*", "available_values": [] },
+    { "name": "kube_cluster_name", "prefix": "kube_cluster_name", "default": "*", "available_values": [] }
   ]
 }
