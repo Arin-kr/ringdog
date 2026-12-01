@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+# 개발 repo의 시나리오 ① 스냅샷을 공유 repo(mzc-isv-group/ringdog-demo) 로컬 clone으로 내보낸다.
+# 사용: bash scripts/export-share.sh <공유 repo 로컬 clone 경로> [--dry-run]
+# 처리: allowlist 복사 -> 제외 경로 링크 줄 정리 -> 민감값 검사 -> 커밋 1개. push는 하지 않는다.
+# 테스트용 환경변수: SRC_ROOT(원본 git repo), SHARE_MANIFEST(manifest 경로)
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SRC="${SRC_ROOT:-$(cd "$HERE/.." && pwd)}"
+MANIFEST="${SHARE_MANIFEST:-$HERE/share-manifest.txt}"
+SHARE_REPO_RE='(^|[/:])mzc-isv-group/ringdog-demo(\.git)?/?$'
+
+die() { echo "오류: $*" >&2; exit 1; }
+
+TARGET=""
+DRY_RUN=0
+for arg in "$@"; do
+  case "$arg" in
+    --dry-run) DRY_RUN=1 ;;
+    -*) die "알 수 없는 옵션: $arg" ;;
+    *) [ -z "$TARGET" ] || die "대상 경로는 하나만 지정할 수 있습니다"; TARGET="$arg" ;;
+  esac
+done
+[ -n "$TARGET" ] || die "사용법: export-share.sh <공유 repo 로컬 clone 경로> [--dry-run]"
+[ -d "$TARGET" ] || die "대상 디렉터리가 없습니다: $TARGET"
+TARGET="$(cd "$TARGET" && pwd)"
+{ [ "$TARGET" != "/" ] && [ "$TARGET" != "$SRC" ]; } || die "대상 경로가 올바르지 않습니다: $TARGET"
+[ -f "$MANIFEST" ] || die "manifest가 없습니다: $MANIFEST"
+
+# 1) 대상 검증: dry-run이 아니면 origin이 공유 repo인 git repo여야 한다.
+if [ "$DRY_RUN" -eq 0 ]; then
+  git -C "$TARGET" rev-parse --git-dir >/dev/null 2>&1 || die "대상이 git repo가 아닙니다: $TARGET"
+  [ "$(git -C "$TARGET" rev-parse --show-toplevel)" = "$TARGET" ] || die "대상이 git repo의 최상위 디렉터리가 아닙니다: $TARGET"
+  ORIGIN="$(git -C "$TARGET" remote get-url origin 2>/dev/null || true)"
+  echo "$ORIGIN" | grep -Eq "$SHARE_REPO_RE" || die "origin이 mzc-isv-group/ringdog-demo가 아닙니다: ${ORIGIN:-<없음>}"
+fi
+
+# 2) manifest 적용: git ls-files 기준으로 포함/제외 경로 선택
+INC=(); EXC=()
+while IFS= read -r line || [ -n "$line" ]; do
+  line="${line%%#*}"; line="$(echo "$line" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+  [ -n "$line" ] || continue
+  if [[ "$line" == '!'* ]]; then EXC+=("${line#!}"); else INC+=("$line"); fi
+done <"$MANIFEST"
+
+matches() { # matches <경로> <패턴...> — 디렉터리 접두사('/' 끝) 또는 정확 일치
+  local f=$1 p; shift
+  for p in "$@"; do
+    if [[ "$p" == */ ]]; then [[ "$f" == "$p"* ]] && return 0; else [[ "$f" == "$p" ]] && return 0; fi
+  done
+  return 1
+}
+always_excluded() { # 항상 제외 경로
+  local f=$1
+  case "/$f" in
+    */node_modules/*|*/dist/*|*/.next/*|*/.terraform/*|*.tfstate|*.tfstate.*) return 0 ;;
+    */tfplan.out|/packages/db/generated/*) return 0 ;;
+  esac
+  case "$f" in *.tfvars) return 0 ;; esac
+  return 1
+}
+
+LIST="$(mktemp)"; trap 'rm -f "$LIST"' EXIT
+while IFS= read -r -d '' f; do
+  [ -f "$SRC/$f" ] || continue                 # 삭제 예정(작업 트리에 없음) 파일 건너뜀
+  matches "$f" "${INC[@]}" || continue
+  if [ "${#EXC[@]}" -gt 0 ] && matches "$f" "${EXC[@]}"; then continue; fi
+  always_excluded "$f" && continue
+  printf '%s\n' "$f" >>"$LIST"
+done < <(git -C "$SRC" ls-files -z)
+[ -s "$LIST" ] || die "내보낼 파일이 없습니다"
+
+# 3) 복사: 대상의 기존 파일은 .git만 남기고 전체 교체
+find "$TARGET" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+rsync -a --files-from="$LIST" "$SRC/" "$TARGET/"
+echo "복사 완료: $(wc -l <"$LIST" | tr -d ' ')개 파일 -> $TARGET"
+
+# 4) 제외 경로를 가리키는 md 링크가 있는 줄 삭제 (안전망)
+LINK_RE='\]\([^)]*(02-bad-deploy|datadog-workflow\.md|docs/design|(\.\./)+design/)[^)]*\)'
+while IFS= read -r -d '' md; do
+  if grep -Eq "$LINK_RE" "$md"; then
+    sed -i -E "\#$LINK_RE#d" "$md"
+    echo "링크 줄 삭제: ${md#"$TARGET"/}"
+  fi
+done < <(find "$TARGET" -name .git -prune -o -type f -name '*.md' -print0)
+
+# 5) 민감값 검사 (.git 제외). 걸리면 파일:줄만 출력하고 커밋 없이 종료한다.
+HITS=0
+# 예외(정당한 값): infra/terraform/team/main.tf의 Datadog AWS integration 신뢰 정책.
+# 거기 적힌 12자리 계정 ID는 우리 계정이 아니라 Datadog US1이 공개한 AWS 계정이며(교차 계정 assume 대상),
+# External ID로 우리 org만 접근하도록 막혀 있다. 해당 파일의 해당 두 줄 형태만 허용한다.
+ALLOW_RE='^infra/terraform/team/main\.tf:[0-9]+:.*(Datadog US1\(datadoghq\.com\)의 AWS 계정|identifiers = \["arn:aws:iam::[0-9]{12}:root"\])'
+scan() { # scan <설명> <grep 정규식> [제외 glob...]
+  local desc=$1 re=$2; shift 2
+  local ex=() g out
+  for g in "$@"; do ex+=("--exclude=$g"); done
+  out="$(cd "$TARGET" && grep -rInE --exclude-dir=.git "${ex[@]}" -e "$re" . 2>/dev/null | sed 's|^\./||' | grep -Ev "$ALLOW_RE" | cut -d: -f1,2 || true)"
+  if [ -n "$out" ]; then
+    echo "민감값 의심($desc):" >&2
+    echo "$out" | sed 's/^/  /' >&2
+    HITS=1
+  fi
+}
+# 12자리 숫자(AWS 계정 ID 의심): 락파일과 SQL의 숫자 상수는 제외
+scan "12자리 숫자" '\b[0-9]{12}\b' 'pnpm-lock.yaml' '*.sql'
+scan "AWS ARN" 'arn:aws:[a-z0-9-]+:[a-z0-9-]*:[0-9]{12}'
+scan "AWS 액세스 키" 'AKIA[0-9A-Z]{16}'
+scan "Slack 토큰" 'xox[bp]-'
+scan "GitHub 토큰" 'gh[po]_[A-Za-z0-9]{20,}'
+scan "GitHub PAT" 'github_pat_'
+if [ "$HITS" -ne 0 ]; then
+  die "민감값 검사 실패 - 커밋하지 않고 종료합니다"
+fi
+echo "민감값 검사 통과"
+
+# 6) 커밋 (dry-run이면 건너뜀)
+if [ "$DRY_RUN" -eq 1 ]; then
+  echo "--dry-run: 커밋하지 않았습니다"
+  exit 0
+fi
+SHA="$(git -C "$SRC" rev-parse --short HEAD)"
+if [ -n "$(git -C "$SRC" status --porcelain --untracked-files=no)" ]; then
+  echo "경고: 개발 repo에 커밋되지 않은 변경이 있습니다. 스냅샷에는 작업 트리 상태가 포함됩니다." >&2
+fi
+git -C "$TARGET" add -A
+if git -C "$TARGET" diff --cached --quiet; then
+  echo "변경 사항이 없어 커밋하지 않았습니다"
+  exit 0
+fi
+git -C "$TARGET" commit -q -m "release: $SHA"
+echo "커밋 완료: release: $SHA (push는 직접 하세요)"

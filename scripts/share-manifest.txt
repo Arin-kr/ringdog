@@ -1,0 +1,43 @@
+# 공유 repo(mzc-isv-group/ringdog-demo) 내보내기 목록 — scripts/export-share.sh가 읽는다.
+# 한 줄에 경로 하나. '/'로 끝나면 디렉터리 접두사, 아니면 파일 정확 일치. '!'로 시작하면 제외. '#'은 주석.
+# 대상은 `git ls-files` 기준이라 추적되지 않거나 gitignore된 파일은 자동으로 빠진다.
+#
+# 항상 제외(스크립트에 내장): node_modules, dist, .next, .terraform, *.tfstate*, *.tfvars(*.tfvars.example 제외),
+#   tfplan.out, packages/db/generated
+
+# --- 포함 ---
+apps/
+packages/
+infra/
+deploy/
+scripts/
+datadog/
+.github/workflows/
+docs/README.md
+docs/architecture.md
+docs/setup/
+docs/demo/README.md
+docs/demo/01-flash-sale-db/
+package.json
+pnpm-lock.yaml
+pnpm-workspace.yaml
+tsconfig.base.json
+docker-compose.yml
+.gitignore
+README.md
+
+# --- 제외 ---
+!apps/android-app/
+# 개발 전용 문서(Datadog 작업 흐름 메모)
+!docs/demo/01-flash-sale-db/datadog-workflow.md
+# 내보내기 도구 자체는 개발 repo에만 둔다
+!scripts/export-share.sh
+!scripts/share-manifest.txt
+!scripts/tests/export-share-test.sh
+
+# --- 시나리오 ② 판단 기록 ---
+# grep -rln 'bad-deploy\|시나리오 ②' 결과:
+#  - docs/demo/02-bad-deploy/, docs/design/, docs/worklog/ : 시나리오 ② 전용 문서 또는 개발 문서 -> 포함 목록에 없으므로 제외됨
+#  - deploy/helm/charts/ringdog/files/traffic/api.js, deploy/helm/charts/ringdog/values.yaml : 공용 파일 안의 주석 언급 -> 그대로 둠
+#  - docs/demo/README.md, docs/demo/01-flash-sale-db/README.md : 공용 문서. 02-bad-deploy 링크가 있는 줄은 내보낼 때 스크립트가 지운다
+# 시나리오 ② 전용 파일이 포함 목록 안에는 없어서 별도 제외 항목은 추가하지 않았다.
