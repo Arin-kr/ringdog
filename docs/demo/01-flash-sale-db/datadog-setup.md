@@ -5,9 +5,9 @@
 
 ## 사전 조건
 
-- 팀 권한 스택(`infra/terraform/team`) apply 완료. 이 apply는 **demo-up 전에 사용자가 한 번 수동으로** 합니다. Datadog AWS 연동 Role `ringdog-datadog-integration`이 여기서 만들어집니다.
+- 팀 권한 스택(`infra/terraform/team`) apply 완료(관리자 1회, [02-infra 2-2](../../setup/02-infra.md#2-2-team-스택-계정당-최초-1회-repo-관리자)). Datadog AWS 연동 Role은 여기서 만들어지며 이름은 team 스택 output `datadog_integration_role_name`입니다.
 - Datadog AWS Integration 타일이 권한 부족을 보고하면(예: 특정 서비스 메트릭 누락), 그 Role은 **허용 목록 방식 정책**(ReadOnlyAccess 없음)이므로 `infra/terraform/team/main.tf`에 해당 action을 추가하고 team 스택을 다시 apply합니다.
-- `demo-control.yml`, `cd.yml`이 `main`에 있어야 합니다. 모든 데모 워크플로는 main에서 실행됩니다 (OIDC가 `ref:refs/heads/main`만 신뢰).
+- `demo-control.yml`, `cd.yml`이 `main`에 있어야 합니다. 모든 데모 워크플로는 main에서 실행됩니다.
 - DBM용 Postgres 비밀번호는 k8s Secret `datadog-postgres`(네임스페이스 `ringdog`)에 있고, `cd.yml`이 만듭니다. Agent가 `ENC[k8s_secret@ringdog/datadog-postgres/password]`로 읽으므로 Datadog UI에서 따로 입력할 값은 없습니다.
 
 ## 1. Slack 연동
@@ -20,13 +20,10 @@
 | 2 | Channels 탭 → **Add channel** → `#<데모 채널>` |
 | 3 | Slack에서 해당 채널에 Datadog 앱 초대 (`/invite @Datadog`) |
 
-Workflow의 "Make a decision" 버튼을 누르는 사람은 Slack 계정이 Datadog 계정과 연결되어 있어야 합니다 (첫 클릭 때 안내됨).
-
 ## 2. 모니터·대시보드 반영
 
 모니터와 대시보드는 `env` 태그(`env:demo-<id>`)별로 한 벌의 정의를 씁니다. UI 반영 절차는 [`datadog/README.md`](../../../datadog/README.md)를 따릅니다(여기서 반복하지 않음).
 
-자동 대처(Workflow, GitHub Connection)는 개발 중이며 [`datadog-workflow.md`](./datadog-workflow.md)에 있습니다(개발 repo 전용).
 
 ## 3. Bits AI SRE
 

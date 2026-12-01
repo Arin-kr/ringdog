@@ -137,7 +137,7 @@ flowchart LR
 - [ ] `demo-build` 실행: `main → 1.0.0`, `demo/bad-deploy → 1.1.0` (ECR은 destroy 시 삭제되므로 환경 재생성마다 필요)
 
 ### 당일 (30분 전)
-- [ ] Slack 데모 채널에 "데모 환경 사용 중" 공지 (환경 1개 공용)
+- [ ] 내 env_id 환경이 떠 있는지 `bash scripts/demo-list.sh`로 확인 (동시 최대 4개)
 - [ ] 시나리오 ①이 `reset` 상태인지 확인 (위젯 OFF, 락 Job 없음, k6 평시)
 - [ ] 트래픽 생성기를 쿠폰 혼합 프로필로 실행 → APM 요청량, RUM 세션 수신 확인
 - [ ] `demo-deploy version=1.0.0` 실행 (main push로 sha 태그가 되어 있을 수 있음)
@@ -152,7 +152,7 @@ flowchart LR
 4. 진행 중 Workflow 실행 취소 확인
 5. 트래픽 생성기를 평시 프로필로 되돌리기
 6. 환경을 더 쓰지 않으면 [환경 삭제](../../setup/02-infra.md#2-6-환경-삭제-데모-종료-후-필수)
-7. Slack 데모 채널에 "데모 환경 사용 종료" 공지
+7. `bash scripts/demo-list.sh`로 내 환경이 사라졌는지 확인
 
 > fix PR은 **절대 머지하지 않습니다.** `demo/bad-deploy`가 항상 버그 상태로 남아 있어야 다음 사람이 같은 데모를 할 수 있습니다.
 

@@ -9,6 +9,8 @@
 
 Workflow는 GitHub Actions의 `demo-control.yml`을 호출하므로 **필수 입력 `env_id`를 함께 넘겨야** 합니다. 모니터는 환경별 multi-alert이므로 트리거 알림의 `{{env.name}}`(`demo-<id>`)에서 `<id>`를 얻어 `env_id`로 넣습니다. 아래 표의 inputs와 쿼리는 이 전제로 읽습니다.
 
+Workflow의 "Make a decision" 버튼을 누르는 사람은 Slack 계정이 Datadog 계정과 연결되어 있어야 합니다 (첫 클릭 때 안내됨).
+
 ## 1. GitHub Connection
 
 경로: Datadog → **Actions** → **Workflow Automation** → **Connections** → **New Connection** → **GitHub**
