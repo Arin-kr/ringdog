@@ -129,6 +129,35 @@ aws opensearch list-domain-names --region ap-northeast-2
 
 ECR 저장소는 team 스택의 공용 자원이라 환경을 지워도 남습니다.
 
+## 2-7. 격리 확인 (최초 검증·인수인계 시)
+
+env 두 개를 동시에 올려 서로 영향이 없는지 확인합니다. 순서: team apply(2-2) → Secret 등록 → env 2개 up → 격리 확인 → down.
+
+1. Secret 등록은 repo마다 한 번입니다(ARN은 화면·채팅에 붙이지 않음).
+   ```bash
+   cd infra/terraform/team
+   terraform output -json github_deploy_role_arns   # repo key별 Role 확인
+   gh secret set AWS_ROLE_ARN --repo <owner>/<repo>  # 프롬프트에 해당 repo용 값을 붙여넣기
+   ```
+2. 두 환경을 올립니다(각각 약 30~40분, 동시 실행 가능).
+   ```bash
+   bash scripts/demo-up.sh <env_id_A>
+   bash scripts/demo-up.sh <env_id_B>
+   bash scripts/demo-list.sh        # 두 환경이 모두 보여야 함
+   ```
+3. A에만 장애를 주입하고 B는 그대로인지 봅니다(Datadog에서 A의 `env` 태그 모니터만 알림, B는 무반응).
+   ```bash
+   bash scripts/demo-control.sh <env_id_A> inject
+   bash scripts/demo-control.sh <env_id_A> reset
+   ```
+4. 한쪽을 내려도 다른 쪽이 정상인지 확인한 뒤 나머지도 내립니다.
+   ```bash
+   bash scripts/demo-down.sh <env_id_A>
+   bash scripts/demo-list.sh        # B만 남아 있어야 함
+   bash scripts/demo-down.sh <env_id_B>
+   bash scripts/demo-list.sh        # 비어 있어야 함
+   ```
+
 ## 트러블슈팅
 
 | 증상 | 원인 / 해결 |
