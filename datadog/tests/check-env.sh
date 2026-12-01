@@ -44,13 +44,21 @@ for (const f of dashboards) {
   for (const v of d.template_variables || []) if (!used.has("$" + v.name)) bad(`${f} 선언한 템플릿 변수 ${v.name} 를 쓰는 쿼리 없음`);
 }
 // (c) composite 의 자식 모니터 둘 다 env 로 그룹핑
-const comp = parsed["datadog\monitors\composite-checkout.json"] || parsed["datadog/monitors/composite-checkout.json"];
-if (comp) {
+// repo 규약: composite query 는 자리표시(<..._ID>)만 둔다. 실제 ID 는 Datadog UI 에서만 채운다.
+const compFile = path.join("datadog", "monitors", "composite-checkout.json");
+const comp = parsed[compFile];
+if (!comp) {
+  bad(`composite 모니터 파일을 찾지 못함: ${compFile}`);
+} else {
   const kids = { "<RUM_CHECKOUT_SLOW_ID>": "rum-checkout-slow.json", "<APM_CHECKOUT_P95_ID>": "apm-checkout-p95.json" };
+  const refs = comp.query.match(/<[A-Z0-9_]+>|[0-9]{5,}/g) || [];
+  for (const r of refs) if (!kids[r]) bad(`composite query 에 알 수 없는 참조 "${r}" — repo 에는 자리표시(<RUM_CHECKOUT_SLOW_ID> 등)만 두고 실제 ID 는 Datadog UI 에서만 넣어야 하며, 자식 매핑을 바꾸면 이 검사도 함께 고치세요`);
   for (const [id, file] of Object.entries(kids)) {
-    if (!comp.query.includes(id)) bad(`composite query 에 ${id} 없음`);
-    const k = JSON.parse(fs.readFileSync("datadog/monitors/" + file, "utf8"));
-    if (!(k.query.includes("by {env}") || k.query.includes(".by(\"env\")"))) bad(`composite 자식 ${file} 이 env 로 그룹핑되지 않음`);
+    if (!comp.query.includes(id)) { bad(`composite query 에 자식 자리표시 ${id} 없음 (repo 규약: 자리표시 유지)`); continue; }
+    const kp = path.join("datadog", "monitors", file);
+    if (!parsed[kp]) { bad(`composite 자식 모니터 파일 없음: ${kp}`); continue; }
+    const q = parsed[kp].query;
+    if (!(q.includes("by {env}") || q.includes(".by(\"env\")"))) bad(`composite 자식 ${file} 이 env 로 그룹핑되지 않음`);
   }
 }
 console.log(fail ? `FAILED (${fail})` : 'PASS');
