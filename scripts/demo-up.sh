@@ -5,7 +5,7 @@ set -euo pipefail
 # shellcheck source=scripts/lib-demo-env.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib-demo-env.sh"
 
-# 한 계정·리전의 VPC 한도(기본 5개) 때문에 동시에 4개까지만 권장한다
+# 한 계정·리전의 VPC 한도(10개, 다른 팀이 6개 사용) 때문에 동시에 4개까지만 권장한다
 MAX_ENVS=4
 
 usage() {
@@ -27,7 +27,7 @@ check_capacity() {
     [ "$name" = "$CLUSTER" ] || count=$((count + 1))
   done
   if [ "$count" -ge "$MAX_ENVS" ]; then
-    echo "경고: 이미 ${count}개 환경이 떠 있습니다. VPC 한도(리전당 5개)에 걸려 apply가 실패할 수 있습니다."
+    echo "경고: 이미 ${count}개 환경이 떠 있습니다. VPC 한도(리전당 10개, 다른 팀 사용분 포함)에 걸려 apply가 실패할 수 있습니다."
     confirm "계속할까요?"
   fi
 }
@@ -58,6 +58,7 @@ main() {
   YES="${2:-}"
   cd "$REPO"
   require_tools
+  print_env_banner
   check_capacity
   sync_tf
   terraform -chdir="$TF_DIR" plan -input=false -var "env_id=$ENV_ID" -out=tfplan.out

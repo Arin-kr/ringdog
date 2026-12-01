@@ -19,12 +19,26 @@ fail() {
 set_env_id() {
   local id="${1:-}"
   [[ "$id" =~ ^[a-z][a-z0-9]{1,11}$ ]] || fail "env_id는 소문자로 시작하는 2~12자의 소문자·숫자여야 합니다: '${id}'"
+  # demo는 예약어: 옛 단일 환경 state key(envs/demo/terraform.tfstate)·ringdog-demo* 팀 리소스 이름과 겹친다
+  [ "$id" != demo ] || fail "env_id 'demo'는 예약어라 쓸 수 없습니다 (옛 단일 환경 state·팀 리소스 이름과 충돌)"
   ENV_ID="$id"
   CLUSTER="ringdog-$id"
   RDS_ID="ringdog-$id"
   DD_ENV="demo-$id"
   WORK="$WORK_BASE/$id"
   TF_DIR="$WORK/infra/terraform/envs/demo"
+  # env별 kubeconfig: 이 프로세스의 kubectl·helm·aws eks가 전역 ~/.kube/config(다른 env 컨텍스트)를 건드리거나 따르지 않게 한다
+  export KUBECONFIG="$WORK/kubeconfig"
+}
+
+# print_env_banner — 대상 환경 ID를 보여 주고, 클러스터가 있으면 Owner 태그를 best effort로 덧붙인다 (읽기 전용 호출).
+print_env_banner() {
+  local owner
+  echo "환경 ID: $ENV_ID"
+  owner=$(aws eks describe-cluster --name "$CLUSTER" --region "$REGION" \n    --query 'cluster.tags.Owner' --output text 2>/dev/null || true)
+  if [ -n "$owner" ] && [ "$owner" != "None" ]; then
+    echo "  클러스터 $CLUSTER 가 이미 있습니다 (Owner 태그: $owner)"
+  fi
 }
 
 require_tools() {
@@ -123,11 +137,12 @@ list_clusters() {
 # 계정 ID/ARN은 저장하지 않고 매번 조회한다.
 update_kubeconfig() {
   local arn
+  mkdir -p "$WORK"
   arn=$(aws iam get-role --role-name "$EKS_ADMIN_ROLE" --query Role.Arn --output text 2>/dev/null || true)
   if [ -n "$arn" ] && [ "$arn" != "None" ]; then
-    aws eks update-kubeconfig --name "$CLUSTER" --region "$REGION" --role-arn "$arn" >/dev/null
+    aws eks update-kubeconfig --name "$CLUSTER" --region "$REGION" --kubeconfig "$KUBECONFIG" --role-arn "$arn" >/dev/null
   else
     echo "알림: 역할 $EKS_ADMIN_ROLE 이(가) 없어 현재 자격 증명으로 kubeconfig를 만듭니다 (클러스터 생성자만 접근 가능)"
-    aws eks update-kubeconfig --name "$CLUSTER" --region "$REGION" >/dev/null
+    aws eks update-kubeconfig --name "$CLUSTER" --region "$REGION" --kubeconfig "$KUBECONFIG" >/dev/null
   fi
 }

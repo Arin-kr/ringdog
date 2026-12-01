@@ -129,4 +129,15 @@ grep -qxF 'run-name: cd ${{ inputs.env_id }}' "$WF/cd.yml" || fail "cd run-name 
 grep -qxF 'run-name: demo-control ${{ inputs.env_id }} ${{ inputs.action }}' "$WF/demo-control.yml" || fail "demo-control run-name 계약"
 grep -q "github.repository == 'mzc-isv-group/ringdog-demo'" "$WF/env-report.yml" || fail "env-report 저장소 가드"
 
+# env_id 'demo'는 예약어 (옛 state key envs/demo/ · ringdog-demo* 팀 이름과 충돌): 세 검증기 모두 거부해야 한다
+for w in cd demo-control; do
+  grep -qE '"\$ENV_ID" *== *demo|\$ENV_ID" = demo' "$WF/$w.yml" || fail "$w.yml validate에 demo 예약어 거부 없음"
+done
+grep -q 'var.env_id != "demo"' "$ROOT/infra/terraform/envs/demo/variables.tf" || fail "envs/demo/variables.tf에 demo 예약어 검증 없음"
+# run 블록 안에서는 ${{ env.EKS_CLUSTER_NAME }} 대신 셸 변수를 쓴다 (expression 주입 방어)
+for w in cd demo-control; do
+  grep -q '\${{ env.EKS_CLUSTER_NAME }}' "$WF/$w.yml" && fail "$w.yml에 \${{ env.EKS_CLUSTER_NAME }} 남음 (\$EKS_CLUSTER_NAME 사용)"
+done
+grep -q 'limit 100' "$DIR/demo-control.sh" || fail "gh pr list에 --limit 100 없음"
+
 echo "ALL PASS"

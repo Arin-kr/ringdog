@@ -159,6 +159,49 @@ aws() { echo "aws $*" >>"$LOG"; return 1; }
 lb_leftovers >/dev/null 2>&1
 check "aws 실패는 return 1" test $? -eq 1
 
+
+echo "== 예약어 demo"
+: >"$LOG"
+(set_env_id demo) >/dev/null 2>&1
+check "set_env_id demo 거부(예약어)" test $? -ne 0
+(set_env_id demo1) >/dev/null 2>&1
+check "demo1은 허용" test $? -eq 0
+for s in demo-up demo-down demo-control; do
+  out=$(PATH="$STUBS:$PATH" bash "$SCRIPTS/$s.sh" demo --yes 2>&1); rc=$?
+  check "$s demo 거부" test "$rc" -ne 0
+done
+check "예약어 거부 시 호출 0건" test "$(calls)" -eq 0
+
+echo "== env별 kubeconfig"
+FAKE_HOME_KUBE="$STUBS/home-kube-config"
+unset -f aws
+aws() {
+  echo "aws KUBECONFIG=${KUBECONFIG:-} $*" >>"$LOG"
+  case "$*" in
+    *"iam get-role"*) echo "arn:aws:iam::0:role/x" ;;
+    *"eks describe-cluster"*) echo "arin" ;;
+  esac
+  return 0
+}
+( set_env_id arin; : >"$LOG"; update_kubeconfig )
+check "KUBECONFIG가 env별 파일($HOME/tf-work-ringdog/arin/kubeconfig)" logged "aws KUBECONFIG=$HOME/tf-work-ringdog/arin/kubeconfig eks update-kubeconfig"
+check "--kubeconfig 인자도 per-env 경로" logged "update-kubeconfig .*--kubeconfig $HOME/tf-work-ringdog/arin/kubeconfig"
+check "전역 ~/.kube/config를 가리키지 않음" bash -c '! grep -q "\.kube/config" "$LOG"'
+( set_env_id minsu; [ "$KUBECONFIG" = "$HOME/tf-work-ringdog/minsu/kubeconfig" ] )
+check "env마다 다른 KUBECONFIG" test $? -eq 0
+
+echo "== 환경 ID 출력"
+out=$( set_env_id arin; print_env_banner )
+check "환경 ID: arin 출력" grep -q "^환경 ID: arin$" <<<"$out"
+check "Owner 태그 출력" grep -q "Owner.*arin" <<<"$out"
+check "Owner 조회는 읽기 전용 describe-cluster" logged "eks describe-cluster --name ringdog-arin"
+for s in demo-up demo-down; do
+  check "$s가 확인 질문 전에 print_env_banner 호출" bash -c '
+    f="$1/$2.sh"; b=$(grep -n "^  print_env_banner" "$f" | head -1 | cut -d: -f1)
+    c=$(grep -n "^  confirm \|^  check_capacity" "$f" | head -1 | cut -d: -f1)
+    [ -n "$b" ] && [ "$b" -lt "$c" ]' _ "$SCRIPTS" "$s"
+done
+
 echo "== sync_tf"
 unset -f aws
 aws() { echo "aws $*" >>"$LOG"; }

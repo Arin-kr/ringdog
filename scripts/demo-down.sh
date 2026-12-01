@@ -71,6 +71,7 @@ main() {
   YES="${2:-}"
   cd "$REPO"
   require_tools
+  print_env_banner
   confirm "환경 ${ENV_ID}(${CLUSTER})을 삭제할까요? (되돌릴 수 없음)"
   remove_alb
   sync_tf

@@ -155,7 +155,7 @@ close_demo_prs() {
   local prefix
   prefix=$(demo_pr_prefix "$ENV_ID")
   # 필터는 bash에서 한다 (접두어 일치만 닫음)
-  gh pr list --state open --json number,headRefName --jq '.[] | "\(.number) \(.headRefName)"' |
+  gh pr list --state open --limit 100 --json number,headRefName --jq '.[] | "\(.number) \(.headRefName)"' |
     while read -r pr branch; do
       [[ "$branch" == "$prefix"* ]] || continue
       gh pr close "$pr" --delete-branch --comment "demo-control reset: 시연용 PR이라 머지하지 않고 닫습니다."

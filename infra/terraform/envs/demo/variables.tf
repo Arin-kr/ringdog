@@ -5,8 +5,8 @@ variable "env_id" {
   type        = string
 
   validation {
-    condition     = can(regex("^[a-z][a-z0-9]{1,11}$", var.env_id))
-    error_message = "env_id는 영문 소문자로 시작하고 영문 소문자·숫자만 쓰는 2~12자여야 합니다 (정규식 ^[a-z][a-z0-9]{1,11}$). 예: arin, kim01"
+    condition     = can(regex("^[a-z][a-z0-9]{1,11}$", var.env_id)) && var.env_id != "demo"
+    error_message = "env_id는 영문 소문자로 시작하고 영문 소문자·숫자만 쓰는 2~12자여야 합니다 (정규식 ^[a-z][a-z0-9]{1,11}$). 예: arin, kim01. demo는 예약어(옛 단일 환경 state·ringdog-demo* 팀 리소스와 충돌)라 쓸 수 없습니다."
   }
 }
 

@@ -59,7 +59,7 @@ aws sts get-caller-identity   # 본인 IAM 사용자로 나오면 정상
 
 - 환경은 `env_id`로 구분합니다. 규칙: **소문자로 시작하는 2~12자의 소문자·숫자** (`^[a-z][a-z0-9]{1,11}$`, 예: `arin`). 본인 이름처럼 겹치지 않는 값을 씁니다.
 - 리소스 이름은 `ringdog-<env_id>`, Datadog 태그는 `env:demo-<env_id>`가 됩니다.
-- **동시에 떠 있는 환경은 최대 4개**입니다(리전당 VPC 한도 5개). 올리기 전에 `bash scripts/demo-list.sh`로 현재 환경을 확인하세요. `demo-up.sh`도 4개 이상이면 경고합니다.
+- **동시에 떠 있는 환경은 최대 4개**입니다(리전당 VPC 한도 10개 중 다른 팀이 6개 사용). 올리기 전에 `bash scripts/demo-list.sh`로 현재 환경을 확인하세요. `demo-up.sh`도 4개 이상이면 경고합니다.
 
 ## 1-4. 사내망(TLS 검사) 환경인 경우
 
