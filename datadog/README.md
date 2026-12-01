@@ -16,7 +16,7 @@ Datadog에 만든 모니터·대시보드를 JSON으로 보관합니다. `id`·`
 
 1. Datadog → **Monitors → New Monitor → Import from JSON**에 `monitors/*.json`을 하나씩 붙여 넣습니다. Composite는 마지막에 만들고 `query`의 `<RUM_CHECKOUT_SLOW_ID>`·`<APM_CHECKOUT_P95_ID>`를 앞에서 만든 두 모니터의 ID로, 메시지의 `@slack-<SLACK_ACCOUNT>-<CHANNEL>`을 데모 채널 핸들로 바꿉니다.
 2. Datadog → **Dashboards → New Dashboard → 설정(톱니) → Import dashboard JSON**에 `dashboards/demo-flash-sale-db.json`을 붙여 넣습니다.
-3. Composite 모니터 편집 화면 → **Configure notifications & automations** → **Investigate with Bits AI SRE**를 켭니다(API·Terraform으로는 못 켬. [`docs/demo/01-flash-sale-db/datadog-setup.md`](../docs/demo/01-flash-sale-db/datadog-setup.md) 6절).
+3. Composite 모니터 편집 화면 → **Configure notifications & automations** → **Investigate with Bits AI SRE**를 켭니다(API·Terraform으로는 못 켬. [`docs/demo/01-flash-sale-db/datadog-setup.md`](../docs/demo/01-flash-sale-db/datadog-setup.md) 3절).
 
 Claude Code + Datadog MCP로 만들면 모니터가 **draft**로 생기므로, 알림을 받으려면 UI에서 publish하거나 `draft_status: published`로 바꿔야 합니다.
 

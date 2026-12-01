@@ -1,27 +1,38 @@
 # 2. 인프라 구축 (Terraform)
 
-`infra/terraform/envs/demo`가 데모 환경 전체(VPC, EKS, RDS, MSK, OpenSearch, ECR, IAM)를 만듭니다.
-사양은 [루트 README의 인프라 구성](../../README.md#인프라-구성-infraterraformenvsdemo)을 참고하세요.
+`infra/terraform/envs/demo`가 데모 환경 전체(VPC, EKS, RDS, MSK, OpenSearch, IAM)를 만듭니다.
+**팀원마다 본인 `env_id`로 자기 환경을 따로** 올립니다(한 계정 안에서 이름 `ringdog-<env_id>`로 분리). 사양은 [루트 README의 인프라 구성](../../README.md#인프라-구성-infraterraformenvsdemo)을 참고하세요.
 
 > 💰 **과금 리소스**입니다. 데모 직전에 만들고, 끝나면 바로 [삭제](#2-6-환경-삭제-데모-종료-후-필수)합니다.
-> 환경은 1개 공용입니다. 만들기 전에 Slack 데모 채널에서 다른 사람이 쓰고 있지 않은지 확인하세요.
+> 환경은 사람마다 따로라서 서로 방해하지 않지만, **동시에 최대 4개**(VPC 한도)입니다. 올리기 전에 `bash scripts/demo-list.sh`로 확인하세요.
 
-## 한 번에 올리기 / 내리기 (bootstrap·team 스택이 이미 있을 때)
+## 역할 구분
 
-WSL에서 repo 폴더로 이동한 뒤 실행합니다. 둘 다 시작 전에 확인을 묻습니다.
+| 누가 | 언제 | 무엇을 |
+|---|---|---|
+| repo 관리자 | 계정당 1회 | bootstrap, team 스택(`github_repos` 지정), 각 repo에 Secret 등록 → [2-1](#2-1-bootstrap-계정당-최초-1회), [2-2](#2-2-team-스택-계정당-최초-1회-repo-관리자) |
+| 팀원 | 데모 때마다 | `bash scripts/demo-up.sh <env_id>` → 시연 → `bash scripts/demo-down.sh <env_id>` |
+
+## 한 번에 올리기 / 내리기 (팀원, bootstrap·team 스택이 이미 있을 때)
+
+WSL에서 repo 폴더로 이동한 뒤 실행합니다. `<env_id>`는 본인 환경 이름입니다([규칙](./01-prerequisites.md#1-3-1-환경-이름env_id과-동시-환경-수)). 둘 다 시작 전에 확인을 묻습니다.
 
 | 명령 | 하는 일 | 소요 |
 |---|---|---|
-| `bash scripts/demo-up.sh` | terraform apply → cd 실행(대량 시드·평시 트래픽 포함) → 노드·HPA·트래픽 확인 → ALB 주소 출력 | 약 30~40분 |
-| `bash scripts/demo-down.sh` | 트래픽 끄기 → Ingress 삭제(ALB 정리) → terraform destroy → 삭제 확인 | 약 20분 |
+| `bash scripts/demo-up.sh <env_id>` | terraform apply → cd 실행(대량 시드·평시 트래픽 포함) → 노드·HPA·트래픽 확인 → ALB 주소 출력 | 약 30~40분 |
+| `bash scripts/demo-down.sh <env_id>` | 트래픽 끄기 → Ingress 삭제(ALB 정리) → terraform destroy → 삭제 확인 | 약 20분 |
+| `bash scripts/demo-list.sh` | 지금 떠 있는 환경 목록 | 수 초 |
+| `bash scripts/demo-control.sh <env_id> <action> [target]` | 장애 주입·대처·리셋 ([시나리오 ①](../demo/01-flash-sale-db/README.md)) | 수 분 |
 
 자동화 세션(에이전트 등)에서 시작할 때는 세션이 끊겨도 살도록 로그 파일과 함께 백그라운드로 실행합니다. 확인 질문은 `--yes`로 건너뜁니다.
 ```bash
-setsid nohup bash scripts/demo-up.sh --yes > ~/demo-up.log 2>&1 &
+setsid nohup bash scripts/demo-up.sh <env_id> --yes > ~/demo-up.log 2>&1 &
 tail -f ~/demo-up.log
 ```
 
-kubeconfig는 팀 공용 역할 `ringdog-demo-eks-admin`이 있으면 그 역할로, 없으면 현재 자격 증명으로 만듭니다(후자는 클러스터 생성자만 접근 가능).
+kubeconfig는 팀 공용 역할(team 스택 output `eks_admin_role_name`)이 있으면 그 역할로, 없으면 현재 자격 증명으로 만듭니다(후자는 클러스터 생성자만 접근 가능).
+
+**state 위치:** 환경마다 S3 state key가 `envs/<env_id>/terraform.tfstate`로 갈라지므로 서로의 state를 건드리지 않습니다. 락 테이블은 공용입니다.
 
 아래 절은 같은 내용을 단계별로 직접 할 때의 설명입니다.
 
@@ -39,63 +50,76 @@ terraform init && terraform apply
 
 ## 2-2. team 스택 (계정당 최초 1회, repo 관리자)
 
-팀원 권한을 관리하는 IAM 그룹 `ringdog-demo-team`과 EKS 관리자 Role `ringdog-demo-eks-admin`을 만듭니다.
-비용이 없으므로 **삭제하지 않고 유지**합니다. 팀원은 건너뜁니다.
-```bash
-cd infra/terraform/team
-terraform init && terraform apply
-```
+팀원 권한 IAM 그룹, EKS 관리자 Role, GitHub Actions 배포 Role, 공용 ECR 저장소(`ringdog-<service>`)를 만듭니다.
+비용이 거의 없으므로 **삭제하지 않고 유지**합니다. 팀원은 건너뜁니다.
 
-apply한 관리자 본인도 `aws iam add-user-to-group --user-name <본인> --group-name ringdog-demo-team`으로 그룹에 넣습니다.
+1. `infra/terraform/team/terraform.tfvars`(git에 올라가지 않음)에 `github_repos`를 적습니다. key는 Role 이름 접미사, value는 `owner/repo`입니다.
+   ```hcl
+   github_repos = {
+     dev   = "<owner>/ringdog"
+     share = "mzc-isv-group/ringdog-demo"
+   }
+   ```
+2. apply합니다.
+   ```bash
+   cd infra/terraform/team
+   terraform init && terraform apply
+   ```
+3. output `github_deploy_role_arns`에서 repo별 Role ARN을 확인해 **각 repo의 GitHub Secret `AWS_ROLE_ARN`**에 등록합니다(repo → Settings → Secrets and variables → Actions). ARN은 문서·채팅에 적지 않습니다. 이 Role은 해당 repo의 `main` 브랜치만 신뢰합니다.
+4. 나머지 Secret(`DD_API_KEY` 등)은 [3-1](./03-deploy.md#3-1-github-secrets-최초-1회-repo-관리자)을 따릅니다.
+
+다른 output: `team_group_name`(팀 IAM 그룹), `eks_admin_role_name`(kubectl 접속 Role), `datadog_integration_role_name`, `ecr_repository_urls`.
+
+apply한 관리자 본인도 `aws iam add-user-to-group --user-name <본인> --group-name <team_group_name 값>`으로 그룹에 넣습니다.
 
 **Datadog AWS 연동 Role (선택, 최초 1회):** Datadog → Integrations → AWS → Add AWS Account → Manually에서
-External ID를 받아 `infra/terraform/team/terraform.tfvars`(git에 올라가지 않음)에 `datadog_external_id = "<값>"`으로 적고
-team 스택을 다시 apply합니다. 그 다음 Datadog 화면에 계정 ID와 Role 이름 `ringdog-datadog-integration`을 입력합니다.
+External ID를 받아 `terraform.tfvars`에 `datadog_external_id = "<값>"`으로 적고
+team 스택을 다시 apply합니다. 그 다음 Datadog 화면에 계정 ID와 Role 이름(output `datadog_integration_role_name`)을 입력합니다.
 팀원 추가·제거는 [사전 준비 1-1](./01-prerequisites.md#팀원-추가제거-repo-관리자용)을 참고하세요.
 
-## 2-3. 변수 파일 (최초 1회)
+## 2-3. 변수 파일 (선택)
 
+필수 값은 없습니다. `env_id`는 파일이 아니라 스크립트가 `-var env_id=<id>`로 넘깁니다. 기본값을 바꿀 때만:
 ```bash
 cd infra/terraform/envs/demo
-cp terraform.tfvars.example terraform.tfvars
+cp terraform.tfvars.example terraform.tfvars   # 바꿀 값만 주석을 풀어 수정 (gitignore 대상)
 ```
-`terraform.tfvars`에서 `github_repo`만 이 repo 경로(`<owner>/ringdog`)로 바꿉니다. 나머지는 기본값을 씁니다.
-이 값은 GitHub Actions가 AWS에 OIDC로 로그인할 때 신뢰하는 repo를 지정합니다. (`terraform.tfvars`는 gitignore 대상)
+GitHub Actions 배포 Role은 환경이 아니라 team 스택([2-2](#2-2-team-스택-계정당-최초-1회-repo-관리자))이 만듭니다.
 
-## 2-4. 환경 생성
+## 2-4. 환경 생성 (직접 실행할 때만)
 
+권장은 `demo-up.sh <env_id>`입니다. 직접 할 때는 state key를 env별로 지정해 `init`합니다.
 ```bash
 cd infra/terraform/envs/demo
-terraform init
-terraform plan      # 약 69개 리소스 생성 예정이면 정상
-terraform apply     # 약 25분 (MSK가 가장 오래 걸림)
+terraform init -reconfigure -backend-config="key=envs/<env_id>/terraform.tfstate"
+terraform plan -var env_id=<env_id>
+terraform apply -var env_id=<env_id>     # 약 25분 (MSK가 가장 오래 걸림)
 ```
 
 ## 2-5. kubectl 접속
 
-`ringdog-demo-team` 그룹 멤버라면 누가 환경을 만들었든 공용 Role `ringdog-demo-eks-admin`으로 접속할 수 있습니다.
+`ringdog-demo-team` 그룹 멤버라면 공용 EKS 관리자 Role로 접속할 수 있습니다. 클러스터 이름은 `ringdog-<env_id>`입니다.
 
 ```bash
 ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
-aws eks update-kubeconfig --name ringdog-demo --region ap-northeast-2 \
-  --role-arn arn:aws:iam::${ACCOUNT_ID}:role/ringdog-demo-eks-admin
+aws eks update-kubeconfig --name ringdog-<env_id> --region ap-northeast-2 \
+  --role-arn arn:aws:iam::${ACCOUNT_ID}:role/<eks_admin_role_name 값>
 kubectl get nodes   # 노드 3대 Ready
 ```
+
+`demo-up.sh`가 kubeconfig를 이미 만들어 주므로 보통은 필요 없습니다.
 
 다음 단계: [3. 서비스 배포](./03-deploy.md)
 
 ## 2-6. 환경 삭제 (데모 종료 후 필수)
 
 ```bash
-# 1) ALB 먼저 정리 — Ingress가 만든 ALB는 Terraform이 관리하지 않아 남으면 VPC 삭제가 막힘
-kubectl delete ingress ringdog -n ringdog
-
-# 2) 전체 삭제 (약 15~20분)
-cd infra/terraform/envs/demo
-terraform destroy
+bash scripts/demo-down.sh <env_id>
+bash scripts/demo-list.sh        # 내 환경이 목록에서 사라졌는지 확인
 ```
 
-삭제 후 확인 (모두 빈 결과여야 정상):
+`demo-down.sh`가 Ingress(ALB)를 먼저 지운 뒤 destroy합니다. ALB는 Terraform이 관리하지 않아 남으면 VPC 삭제가 막히기 때문입니다.
+삭제 후 확인 (내 환경 것이 없어야 정상):
 ```bash
 aws eks list-clusters --region ap-northeast-2
 aws rds describe-db-instances --region ap-northeast-2 --query 'DBInstances[].DBInstanceIdentifier'
@@ -103,8 +127,7 @@ aws kafka list-clusters-v2 --region ap-northeast-2 --query 'ClusterInfoList[].Cl
 aws opensearch list-domain-names --region ap-northeast-2
 ```
 
-ECR 이미지도 함께 삭제되므로, 다음에 환경을 만들면 이미지 빌드부터 다시 진행됩니다.
-마지막으로 Slack 데모 채널에 "환경 삭제 완료"를 공지합니다.
+ECR 저장소는 team 스택의 공용 자원이라 환경을 지워도 남습니다.
 
 ## 트러블슈팅
 

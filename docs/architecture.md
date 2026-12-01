@@ -12,7 +12,7 @@ flowchart TB
     User["사용자 브라우저<br/>(Datadog RUM + Session Replay)"]
     ALB["AWS ALB<br/>(public subnet)"]
 
-    subgraph EKS["Amazon EKS (ringdog-demo, private subnet)"]
+    subgraph EKS["Amazon EKS (ringdog-{env_id}, private subnet)"]
         FE["frontend<br/>(Next.js)"]
         BE["backend-api<br/>(Express)"]
         CHAT["chatbot-service<br/>(Express)"]

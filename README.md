@@ -24,7 +24,7 @@ flowchart LR
             end
 
             subgraph priv["Private Subnet × 2"]
-                subgraph eks["EKS ringdog-demo · k8s 1.33 · t4g.medium(ARM) × 3 노드"]
+                subgraph eks["EKS ringdog-{env_id} · k8s 1.33 · t4g.medium(ARM) × 3 노드"]
                     subgraph ns["namespace: ringdog"]
                         fe["frontend<br/>Next.js :3000"]
                         api["backend-api<br/>Express :4000"]
@@ -83,18 +83,18 @@ flowchart LR
 | 리전 / 네트워크 | VPC | `10.60.0.0/16`, **2 AZ** (`ap-northeast-2a`, `ap-northeast-2c`) |
 | | 서브넷 | AZ별 Public 1 + Private 1 (총 4개) |
 | | NAT Gateway | **1개** (단일 NAT, 비용 절감) |
-| 컴퓨팅 | EKS 클러스터 | `ringdog-demo`, Kubernetes **1.33** |
+| 컴퓨팅 | EKS 클러스터 | `ringdog-<env_id>`, Kubernetes **1.33** |
 | | 관리형 노드 그룹 | **t4g.medium × 3** (Graviton·ARM, AMI `AL2023_ARM_64_STANDARD`, min 1 / max 4), 온디맨드, 루트 디스크 20GB, Private Subnet 배치. 앱 이미지는 cd가 arm64로 빌드 |
 | | 인그레스 | AWS Load Balancer Controller → internet-facing **ALB** (HTTP :80, target-type ip) |
 | 데이터베이스 | RDS | **PostgreSQL 16**, `db.t4g.small`, 20GB, **Single-AZ** |
 | 메시징 | Amazon MSK | **Kafka 3.8.x**, `kafka.t3.small` × **2 브로커** (AZ당 1, MSK에는 t4g가 없어 t3 유지), 브로커당 EBS 20GB, 클라이언트 통신은 평문(9092)과 TLS(9094) 둘 다 허용(앱은 평문 9092 사용), 브로커 간 통신은 암호화 |
 | 검색 | Amazon OpenSearch | **OpenSearch 2.15**, `t3.small.search` × **1 노드** (OpenSearch에는 t4g가 없음), EBS 10GB, 노드 간 암호화 |
-| 컨테이너 레지스트리 | ECR | `ringdog-frontend` / `ringdog-backend-api` / `ringdog-chatbot-service` / `ringdog-order-consumer` |
+| 컨테이너 레지스트리 | ECR | `ringdog-frontend` / `ringdog-backend-api` / `ringdog-chatbot-service` / `ringdog-order-consumer`  (모든 환경 공용, team 스택) |
 | 보안 / 권한 | IRSA | 서비스별 ServiceAccount IAM Role (`backend-api`, `chatbot-service`, `order-consumer`) |
 | | Secrets Manager | RDS 접속 정보, JWT 서명 키 |
-| | GitHub OIDC Role | GitHub Actions가 장기 Access Key 없이 ECR push / EKS 배포 |
+| | GitHub OIDC Role | GitHub Actions가 장기 Access Key 없이 ECR push / EKS 배포 (repo별 Role, team 스택, `main` 브랜치만 신뢰) |
 | AI | Amazon Bedrock | `anthropic.claude-3-haiku-20240307-v1:0` (chatbot-service만 호출 가능) |
-| State | S3 + DynamoDB | Terraform 원격 state / lock (`infra/terraform/bootstrap`, 상시 유지) |
+| State | S3 + DynamoDB | Terraform 원격 state / lock (`infra/terraform/bootstrap`, 상시 유지). state key는 환경별 `envs/<env_id>/terraform.tfstate` |
 
 ### EKS 워크로드 (Helm `deploy/helm/charts/ringdog`, namespace `ringdog`)
 
@@ -120,7 +120,7 @@ flowchart LR
 | ASM | Remote Configuration 활성화 (앱 측 배선은 진행 중) |
 
 > 💰 **비용 참고:** EKS·MSK·OpenSearch·RDS·NAT가 시간 단위로 과금되므로, 데모가 끝나면
-> `kubectl delete ingress ringdog -n ringdog`로 ALB를 먼저 정리한 뒤 `terraform destroy`로 내립니다.
+> `bash scripts/demo-down.sh <env_id>`로 내립니다(ALB를 먼저 정리한 뒤 destroy).
 > (bootstrap S3/DynamoDB는 유지)
 
 ## 모노레포 구조
@@ -137,8 +137,9 @@ packages/
   db/                 Prisma 스키마 및 생성된 DB 클라이언트 (단일 소스)
 infra/terraform/
   bootstrap/          Terraform 원격 state용 S3 + DynamoDB (최초 1회 수동 적용)
+  team/               팀 IAM 그룹, EKS 관리자·GitHub 배포 Role, 공용 ECR (계정당 1회, 관리자)
   modules/            vpc / eks / rds / msk / opensearch / ecr / iam-irsa / secrets
-  envs/demo/          위 모듈을 조합하는 데모 환경 루트 스택
+  envs/demo/          위 모듈을 조합하는 데모 환경 루트 스택 (env_id별로 따로 생성)
 deploy/helm/          Datadog Agent Helm values, 서비스별 배포 매니페스트
 .github/workflows/    GitHub Actions CI/CD (lint/test/terraform plan, build/push/deploy)
 docs/                 아키텍처 및 데모 시나리오 문서
@@ -162,11 +163,11 @@ pnpm dev                      # 전체 앱 동시 기동 (frontend:3000, backend
 
 ## 배포 (AWS) → 데모
 
-인프라 구축부터 서비스 배포, 데모 시연까지의 전체 절차는 [`docs/README.md`](./docs/README.md)에서 순서대로 따라가면 됩니다.
+팀원마다 자기 `env_id`로 환경을 따로 올립니다(동시 최대 4개). 인프라 구축부터 서비스 배포, 데모 시연까지의 전체 절차는 [`docs/README.md`](./docs/README.md)에서 순서대로 따라가면 됩니다.
 
 1. [사전 준비](./docs/setup/01-prerequisites.md) — 계정·권한·로컬 도구
-2. [인프라 구축](./docs/setup/02-infra.md) — Terraform `bootstrap` / `envs/demo`
-3. [서비스 배포](./docs/setup/03-deploy.md) — GitHub Actions `cd.yml` (Datadog Agent 포함)
+2. [인프라 구축](./docs/setup/02-infra.md) — 관리자: `bootstrap`·`team` 1회, 팀원: `bash scripts/demo-up.sh <env_id>`
+3. [서비스 배포](./docs/setup/03-deploy.md) — GitHub Actions `cd.yml`을 `env_id`로 실행 (demo-up이 호출, Datadog Agent 포함)
 4. [Datadog 설정](./docs/setup/04-datadog.md) — 키, RUM 애플리케이션, Slack
 5. [데모 시나리오](./docs/demo/README.md)
 

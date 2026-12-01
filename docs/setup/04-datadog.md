@@ -17,13 +17,13 @@ Application ID와 Client Token을 GitHub Secrets(`DD_RUM_APPLICATION_ID`, `DD_RU
 
 ## 4-3. Slack 연동 (최초 1회)
 
-데모 알람과 Workflow 롤백 승인 버튼은 **repo 관리자의 개인 Slack 워크스페이스(Free 플랜) 채널**을 사용합니다.
+데모 알람은 **repo 관리자의 개인 Slack 워크스페이스(Free 플랜) 채널**을 사용합니다.
 
 | 담당 | 할 일 |
 |---|---|
 | repo 관리자 | Datadog → Integrations → **Slack** 설치, 데모 채널을 Datadog에 연결 (최초 1회) |
 | repo 관리자 | 팀원을 Slack 워크스페이스와 데모 채널에 초대 |
-| 팀원 | 초대 수락. 롤백 승인 버튼을 누르려면 Slack 계정이 Datadog 계정과 연결되어 있어야 할 수 있음 (첫 클릭 시 안내에 따라 연결) |
+| 팀원 | 초대 수락. 알람 멘션을 받으려면 Slack 계정이 Datadog과 연결되어 있어야 할 수 있음 |
 
 데모 채널은 알람 수신 외에 **환경 사용 시작/종료 공지** 용도로도 씁니다.
 
@@ -38,23 +38,30 @@ Application ID와 Client Token을 GitHub Secrets(`DD_RUM_APPLICATION_ID`, `DD_RU
 
 | 확인 위치 | 정상 상태 |
 |---|---|
-| Infrastructure → Kubernetes | 클러스터 `ringdog-demo`, 노드 3대, `ringdog` 네임스페이스 Pod |
-| APM → Service Catalog | `ringdog-backend-api`, `ringdog-chatbot-service`, `ringdog-order-consumer` (env: `demo`) |
+| Infrastructure → Kubernetes | 클러스터 `ringdog-<env_id>`, 노드 3대, `ringdog` 네임스페이스 Pod |
+| APM → Service Catalog | `ringdog-backend-api`, `ringdog-chatbot-service`, `ringdog-order-consumer` (`env:demo-<env_id>`) |
 | Logs | `service:ringdog-backend-api` 로그, 로그에서 트레이스로 이동 가능 |
 | Digital Experience → RUM | 쇼핑몰 접속 후 세션과 Session Replay 표시 |
 | Data Streams Monitoring | `backend-api` → `ringdog.orders` → `order-consumer` 흐름 (주문 1건 이상 후) |
-| Database Monitoring → Databases | `ringdog-demo` 표시, Query Metrics에 쿼리 목록 (시나리오 ①, Agent의 Postgres 체크) |
+| Database Monitoring → Databases | `ringdog-<env_id>` 표시, Query Metrics에 쿼리 목록 (시나리오 ①, Agent의 Postgres 체크) |
 | Infrastructure (Metrics/Kubernetes) | `kube_deployment:backend-api`의 HPA 지표 (시나리오 ①) |
 | Metrics → Explorer (AWS 연동) | `aws.rds.cpuutilization` 수신 (Datadog AWS Integration 설정 후) |
 
 데이터가 없으면 `kubectl get pods -n ringdog`에서 `datadog-agent` Pod가 Running인지,
 GitHub Actions 로그에서 "Deploy / upgrade Datadog Agent" 단계가 실행되었는지(`DD_API_KEY` 등록 여부) 확인합니다.
 
+## 4-5-1. 환경별 필터
+
+환경마다 Datadog 태그가 `env:demo-<env_id>`로 갈라집니다. 화면에서는 이 태그로 거릅니다.
+- 대시보드: 상단 템플릿 변수 `env`(기본 `demo-*`)를 `demo-<env_id>`로 바꿉니다. 자세한 반영·사용법은 [`datadog/README.md`](../../datadog/README.md).
+- 모니터: 환경마다 따로 알림이 오며 이름·메시지에 환경(`demo-<env_id>`)이 표시됩니다.
+- APM·Logs·RUM·Infrastructure: 검색창에 `env:demo-<env_id>`를 넣습니다.
+
 ## 4-6. 데모용 설정
 
-모니터, Workflow Automation, 대시보드 같은 시나리오별 설정은 각 시나리오 문서에 정리합니다.
+모니터, 대시보드 같은 시나리오별 설정은 각 시나리오 문서에 정리합니다.
 → [데모 시나리오 목록](../demo/README.md)
 
-시나리오 ① 설정(Slack 연동, GitHub Connection, Workflow 2개, Bits AI SRE)은 [`docs/demo/01-flash-sale-db/datadog-setup.md`](../demo/01-flash-sale-db/datadog-setup.md)를 따릅니다.
+시나리오 ① 설정(Slack 연동, Bits AI SRE)은 [`docs/demo/01-flash-sale-db/datadog-setup.md`](../demo/01-flash-sale-db/datadog-setup.md)를 따릅니다. 자동 대처(Workflow, 개발 중, 개발 repo 전용)는 [`datadog-workflow.md`](../demo/01-flash-sale-db/datadog-workflow.md)입니다.
 
 다음 단계: [5. 데모 시나리오](../demo/README.md)
