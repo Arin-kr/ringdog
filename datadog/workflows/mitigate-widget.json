@@ -133,7 +133,7 @@
         "parameters": [
           {
             "name": "range",
-            "value": "5m"
+            "value": "20m"
           },
           {
             "name": "queries",
@@ -176,7 +176,7 @@
         "parameters": [
           {
             "name": "script",
-            "value": "function lastValue(res, qi) {\n  const attrs = (res && res.data && res.data.attributes) || (res && res.attributes) || res || {};\n  const series = attrs.series || [];\n  const values = attrs.values || [];\n  for (let i = 0; i < series.length; i++) {\n    const s = series[i] || {};\n    if ((s.query_index === undefined ? i : s.query_index) !== qi) continue;\n    const vs = values[i] || [];\n    for (let j = vs.length - 1; j >= 0; j--) if (vs[j] !== null && vs[j] !== undefined) return Number(vs[j]);\n  }\n  return null;\n}\nconst fmtSec = (v) => v === null ? '데이터 없음' : (v < 1 ? Math.round(v * 1000) + 'ms' : v.toFixed(2) + '초');\nconst res = $.Steps.Query_before_widget;\nconst cpu = lastValue(res, 0), p95 = lastValue(res, 1);\nconst fmt = (v, d, unit) => v === null ? '데이터 없음' : v.toFixed(d) + unit;\nconst recovered = p95 !== null && p95 < 1;\nreturn { cpu: fmt(cpu, 0, '%'), p95: fmtSec(p95), recovered: recovered,\n  hint: recovered ? '' : '\\n지표가 아직 회복되지 않았습니다. Actions 실행 상태 확인: https://github.com/<GITHUB_REPO>/actions/workflows/demo-control.yml' };"
+            "value": "function lastValue(res, qi) {\n  const attrs = (res && res.data && res.data.attributes) || (res && res.attributes) || res || {};\n  const series = attrs.series || [];\n  const values = attrs.values || [];\n  for (let i = 0; i < series.length; i++) {\n    const s = series[i] || {};\n    if ((s.query_index === undefined ? i : s.query_index) !== qi) continue;\n    const vs = values[i] || [];\n    for (let j = vs.length - 1; j >= 0; j--) if (vs[j] !== null && vs[j] !== undefined) return Number(vs[j]);\n  }\n  return null;\n}\nconst fmtSec = (v) => v === null ? '데이터 없음' : (v < 1 ? Math.round(v * 1000) + 'ms' : v.toFixed(2) + '초');\nconst res = $.Steps.Query_before_widget;\nconst cpu = lastValue(res, 0), p95 = lastValue(res, 1);\nconst fmt = (v, d, unit) => v === null ? '데이터 없음' : v.toFixed(d) + unit;\nconst recovered = p95 !== null && p95 < 1;\nreturn { cpu: (cpu === null ? '데이터 없음' : cpu.toFixed(0) + '% (약 10분 전 값)'), p95: fmtSec(p95), recovered: recovered,\n  hint: recovered ? '' : '\\n지표가 아직 회복되지 않았습니다. Actions 실행 상태 확인: https://github.com/<GITHUB_REPO>/actions/workflows/demo-control.yml' };"
           }
         ],
         "outboundEdges": [
@@ -367,7 +367,7 @@
           },
           {
             "name": "text",
-            "value": "[{{ Steps.Resolve_env.data.env_name }}] 위젯 OFF 실행 요청 후 3분 지표: RDS CPU {{ Steps.Summarize_after_widget.data.cpu }}, 인기상품 p95 {{ Steps.Summarize_after_widget.data.p95 }}. 근본 수정(인덱스) PR을 준비하세요.{{ Steps.Summarize_after_widget.data.hint }}"
+            "value": "[{{ Steps.Resolve_env.data.env_name }}] 위젯 OFF 실행 요청 후 3분 지표: 인기상품 p95 {{ Steps.Summarize_after_widget.data.p95 }}. 근본 수정(인덱스) PR을 준비하세요.{{ Steps.Summarize_after_widget.data.hint }}"
           }
         ],
         "outboundEdges": [
@@ -575,7 +575,7 @@
           },
           {
             "name": "text",
-            "value": "[{{ Steps.Resolve_env.data.env_name }}] 원인 ① 인덱스 적용 + 위젯 ON 실행 요청 후 3분 지표: 인기상품 p95 {{ Steps.Summarize_after_fix.data.p95 }}, RDS CPU {{ Steps.Summarize_after_fix.data.cpu }}.{{ Steps.Summarize_after_fix.data.hint }}"
+            "value": "[{{ Steps.Resolve_env.data.env_name }}] 원인 ① 인덱스 적용 + 위젯 ON 실행 요청 후 3분 지표: 인기상품 p95 {{ Steps.Summarize_after_fix.data.p95 }}.{{ Steps.Summarize_after_fix.data.hint }}\nDatadog Bits AI 자동 조사 결과: https://app.datadoghq.com/bits-ai/investigations"
           }
         ]
       }

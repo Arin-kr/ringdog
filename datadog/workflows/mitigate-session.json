@@ -369,7 +369,7 @@
           },
           {
             "name": "text",
-            "value": "[{{ Steps.Resolve_env.data.env_name }}] 배치 세션 종료 실행 요청 후 3분 지표: checkout p95 {{ Steps.Summarize_after_kill.data.p95 }}, 블로킹 세션 {{ Steps.Summarize_after_kill.data.blocking }}.{{ Steps.Summarize_after_kill.data.hint }}"
+            "value": "[{{ Steps.Resolve_env.data.env_name }}] 배치 세션 종료 실행 요청 후 3분 지표: checkout p95 {{ Steps.Summarize_after_kill.data.p95 }}, 블로킹 세션 {{ Steps.Summarize_after_kill.data.blocking }}.{{ Steps.Summarize_after_kill.data.hint }}\nDatadog Bits AI 자동 조사 결과: https://app.datadoghq.com/bits-ai/investigations"
           }
         ]
       }

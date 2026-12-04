@@ -171,6 +171,27 @@ class DefinitionTest(unittest.TestCase):
         self.assertIn("- name: blocking_age_seconds", agent)
         self.assertIn("AS blocking_age_seconds", agent)
 
+    def test_rds_cpu_lag_handling(self):
+        # 실측(2026-12-04): aws.rds.cpuutilization은 CloudWatch 경유로 5~10분 늦다.
+        # 3분 뒤 보고에서는 빼고(위젯 OFF 후 83%처럼 장애 중 값이 보임),
+        # 승인 전에는 20분 범위로 조회해 "약 10분 전 값"으로 표시한다 (사용자 결정 A).
+        defn, _ = load("mitigate-widget.json")
+        steps = {s["name"]: s for s in defn["spec"]["steps"]}
+        for name in ("Report_widget_off", "Report_fixed"):
+            text = {p["name"]: p["value"] for p in steps[name]["parameters"]}["text"]
+            self.assertNotIn("RDS CPU", text, name)
+        before = {p["name"]: p["value"] for p in steps["Query_before_widget"]["parameters"]}
+        self.assertEqual(before["range"], "20m")
+        self.assertIn("약 10분 전 값", steps["Summarize_before_widget"]["parameters"][0]["value"])
+
+    def test_final_reports_link_bits_ai_investigations(self):
+        # 사용자 요청(2026-12-04): 마지막 보고에 Bits AI 자동 조사 링크 (시연 뒤 보여 주기)
+        url = "https://app.datadoghq.com/bits-ai/investigations"
+        for f, name in (("mitigate-widget.json", "Report_fixed"), ("mitigate-session.json", "Report_recovered")):
+            defn, _ = load(f)
+            st = [s for s in defn["spec"]["steps"] if s["name"] == name][0]
+            self.assertIn(url, {p["name"]: p["value"] for p in st["parameters"]}["text"], name)
+
     def test_p95_under_one_second_shows_ms(self):
         # 보고의 "p95 0.00초" 방지: 1초 미만은 ms로 표시
         for wf in dw.WORKFLOWS:
