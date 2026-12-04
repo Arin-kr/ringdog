@@ -1,0 +1,320 @@
+{
+  "name": "ringdog 배치 세션 종료",
+  "description": "시나리오 ① 원인 ②: 승인 → 배치 세션 종료 + 안전 모드 재실행 → 보고. repo 정의 파일(datadog/workflows)에서 scripts/datadog-workflows.sh apply로 반영. 화면에서 고치지 말 것.",
+  "published": true,
+  "spec": {
+    "handle": "ringdog-mitigate-session",
+    "inputSchema": {
+      "parameters": [
+        {
+          "name": "env_name",
+          "type": "STRING"
+        }
+      ]
+    },
+    "connectionEnvs": [
+      {
+        "env": "default",
+        "connections": [
+          {
+            "connectionId": "<GITHUB_CONNECTION_ID>",
+            "label": "GITHUB"
+          }
+        ]
+      }
+    ],
+    "triggers": [
+      {
+        "monitorTrigger": {},
+        "startStepNames": [
+          "Resolve_env"
+        ]
+      }
+    ],
+    "steps": [
+      {
+        "name": "Resolve_env",
+        "actionId": "com.datadoghq.datatransformation.func",
+        "parameters": [
+          {
+            "name": "script",
+            "value": "const raw = String($.Trigger.env_name || '');\nconst allowed = '<WORKFLOW_ENVS>'.split(',');\nconst id = raw.startsWith('demo-') ? raw.slice(5) : '';\nlet reason = '';\nif (!/^[a-z][a-z0-9]{1,11}$/.test(id) || id === 'demo') reason = 'env_name 형식이 demo-<env_id>가 아님';\nelse if (!allowed.includes(id)) reason = '허용 목록(WORKFLOW_ENVS)에 없는 환경';\nreturn { env_id: id, env_name: raw, allowed: reason === '' ? 'yes' : 'no', reason: reason };"
+          }
+        ],
+        "outboundEdges": [
+          {
+            "branchName": "main",
+            "nextStepName": "Check_env"
+          }
+        ]
+      },
+      {
+        "name": "Check_env",
+        "actionId": "com.datadoghq.core.if",
+        "parameters": [
+          {
+            "name": "joinOperator",
+            "value": "and"
+          },
+          {
+            "name": "conditions",
+            "value": [
+              {
+                "comparisonOperator": "eq",
+                "leftValue": "{{ Steps.Resolve_env.data.allowed }}",
+                "rightValue": "yes"
+              }
+            ]
+          }
+        ],
+        "outboundEdges": [
+          {
+            "branchName": "true",
+            "nextStepName": "Approve_kill_session"
+          },
+          {
+            "branchName": "false",
+            "nextStepName": "Notify_not_allowed"
+          }
+        ]
+      },
+      {
+        "name": "Notify_not_allowed",
+        "actionId": "com.datadoghq.slack.send_simple_message",
+        "parameters": [
+          {
+            "name": "teamId",
+            "value": "<SLACK_TEAM_ID>"
+          },
+          {
+            "name": "channel",
+            "value": "<SLACK_CHANNEL>"
+          },
+          {
+            "name": "text",
+            "value": "자동 대처 대상 아님: `{{ Steps.Resolve_env.data.env_name }}` ({{ Steps.Resolve_env.data.reason }}). 대처를 실행하지 않았습니다."
+          }
+        ]
+      },
+      {
+        "name": "Notify_manual",
+        "actionId": "com.datadoghq.slack.send_simple_message",
+        "parameters": [
+          {
+            "name": "teamId",
+            "value": "<SLACK_TEAM_ID>"
+          },
+          {
+            "name": "channel",
+            "value": "<SLACK_CHANNEL>"
+          },
+          {
+            "name": "text",
+            "value": "[{{ Steps.Resolve_env.data.env_name }}] 승인되지 않았거나 승인 대기 시간이 지났습니다. 수동 대응이 필요합니다."
+          }
+        ]
+      },
+      {
+        "name": "Notify_dispatch_failed",
+        "actionId": "com.datadoghq.slack.send_simple_message",
+        "parameters": [
+          {
+            "name": "teamId",
+            "value": "<SLACK_TEAM_ID>"
+          },
+          {
+            "name": "channel",
+            "value": "<SLACK_CHANNEL>"
+          },
+          {
+            "name": "text",
+            "value": "[{{ Steps.Resolve_env.data.env_name }}] demo-control 실행 요청에 실패했습니다. GitHub Actions 화면을 확인하세요: https://github.com/<GITHUB_REPO>/actions/workflows/demo-control.yml"
+          }
+        ]
+      },
+      {
+        "name": "Approve_kill_session",
+        "actionId": "com.datadoghq.slack.send_interactive_message",
+        "parameters": [
+          {
+            "name": "teamId",
+            "value": "<SLACK_TEAM_ID>"
+          },
+          {
+            "name": "channel",
+            "value": "<SLACK_CHANNEL>"
+          },
+          {
+            "name": "promptText",
+            "value": "[{{ Steps.Resolve_env.data.env_name }}] DB 블로킹 세션 지속 — 세일가 반영 배치 세션을 끊을까요? 진행 중이던 세일가 반영은 롤백되고, 안전 모드(50개씩 커밋)로 자동 재실행합니다."
+          },
+          {
+            "name": "actionChoices",
+            "value": [
+              {
+                "displayName": "블로킹 세션 종료",
+                "outboundBranch": "approve"
+              },
+              {
+                "displayName": "무시",
+                "outboundBranch": "ignore"
+              }
+            ]
+          },
+          {
+            "name": "timeoutHours",
+            "value": 0.5
+          }
+        ],
+        "outboundEdges": [
+          {
+            "branchName": "approve",
+            "nextStepName": "Trigger_mitigate_session"
+          },
+          {
+            "branchName": "ignore",
+            "nextStepName": "Notify_manual"
+          }
+        ],
+        "errorHandlers": [
+          {
+            "fallbackStepName": "Notify_manual",
+            "retryStrategy": {
+              "kind": "RETRY_STRATEGY_LINEAR",
+              "linear": {
+                "interval": "1s",
+                "maxRetries": 0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "name": "Trigger_mitigate_session",
+        "actionId": "com.datadoghq.github.actions.triggerWorkflowRun",
+        "parameters": [
+          {
+            "name": "repository",
+            "value": "<GITHUB_REPO>"
+          },
+          {
+            "name": "workflowId",
+            "value": "demo-control.yml"
+          },
+          {
+            "name": "ref",
+            "value": "main"
+          },
+          {
+            "name": "inputs",
+            "value": {
+              "env_id": "{{ Steps.Resolve_env.data.env_id }}",
+              "action": "mitigate",
+              "target": "session"
+            }
+          }
+        ],
+        "connectionLabel": "GITHUB",
+        "outboundEdges": [
+          {
+            "branchName": "main",
+            "nextStepName": "Wait_after_kill"
+          }
+        ],
+        "errorHandlers": [
+          {
+            "fallbackStepName": "Notify_dispatch_failed",
+            "retryStrategy": {
+              "kind": "RETRY_STRATEGY_LINEAR",
+              "linear": {
+                "interval": "1s",
+                "maxRetries": 0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "name": "Wait_after_kill",
+        "actionId": "com.datadoghq.core.sleep",
+        "parameters": [
+          {
+            "name": "durationSeconds",
+            "value": 180
+          }
+        ],
+        "outboundEdges": [
+          {
+            "branchName": "main",
+            "nextStepName": "Query_after_kill"
+          }
+        ]
+      },
+      {
+        "name": "Query_after_kill",
+        "actionId": "com.datadoghq.dd.metrics.queryTimeseriesData",
+        "parameters": [
+          {
+            "name": "range",
+            "value": "5m"
+          },
+          {
+            "name": "queries",
+            "value": [
+              {
+                "data_source": "metrics",
+                "name": "p95",
+                "query": "p95:trace.express.request{env:demo-{{ Steps.Resolve_env.data.env_id }},service:ringdog-backend-api,resource_name:post_/api/orders/checkout}"
+              },
+              {
+                "data_source": "metrics",
+                "name": "blocking",
+                "query": "max:ringdog.db.blocking_sessions{env:demo-{{ Steps.Resolve_env.data.env_id }}}"
+              }
+            ]
+          }
+        ],
+        "outboundEdges": [
+          {
+            "branchName": "main",
+            "nextStepName": "Summarize_after_kill"
+          }
+        ]
+      },
+      {
+        "name": "Summarize_after_kill",
+        "actionId": "com.datadoghq.datatransformation.func",
+        "parameters": [
+          {
+            "name": "script",
+            "value": "function lastValue(res, qi) {\n  const attrs = (res && res.data && res.data.attributes) || (res && res.attributes) || res || {};\n  const series = attrs.series || [];\n  const values = attrs.values || [];\n  for (let i = 0; i < series.length; i++) {\n    const s = series[i] || {};\n    if ((s.query_index === undefined ? i : s.query_index) !== qi) continue;\n    const vs = values[i] || [];\n    for (let j = vs.length - 1; j >= 0; j--) if (vs[j] !== null && vs[j] !== undefined) return Number(vs[j]);\n  }\n  return null;\n}\nconst res = $.Steps.Query_after_kill;\nconst p95 = lastValue(res, 0), blocking = lastValue(res, 1);\nconst recovered = p95 !== null && p95 < 3 && blocking !== null && blocking === 0;\nreturn { p95: p95 === null ? '데이터 없음' : p95.toFixed(2) + '초',\n  blocking: blocking === null ? '데이터 없음' : String(Math.round(blocking)) + '개', recovered: recovered,\n  hint: recovered ? '' : '\\n지표가 아직 회복되지 않았습니다. Actions 실행 상태 확인: https://github.com/<GITHUB_REPO>/actions/workflows/demo-control.yml' };"
+          }
+        ],
+        "outboundEdges": [
+          {
+            "branchName": "main",
+            "nextStepName": "Report_recovered"
+          }
+        ]
+      },
+      {
+        "name": "Report_recovered",
+        "actionId": "com.datadoghq.slack.send_simple_message",
+        "parameters": [
+          {
+            "name": "teamId",
+            "value": "<SLACK_TEAM_ID>"
+          },
+          {
+            "name": "channel",
+            "value": "<SLACK_CHANNEL>"
+          },
+          {
+            "name": "text",
+            "value": "[{{ Steps.Resolve_env.data.env_name }}] 배치 세션 종료 실행 요청 후 3분 지표: checkout p95 {{ Steps.Summarize_after_kill.data.p95 }}, 블로킹 세션 {{ Steps.Summarize_after_kill.data.blocking }}.{{ Steps.Summarize_after_kill.data.hint }}"
+          }
+        ]
+      }
+    ]
+  }
+}
