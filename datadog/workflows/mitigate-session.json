@@ -12,17 +12,6 @@
         }
       ]
     },
-    "connectionEnvs": [
-      {
-        "env": "default",
-        "connections": [
-          {
-            "connectionId": "<GITHUB_CONNECTION_ID>",
-            "label": "INTEGRATION_GITHUB"
-          }
-        ]
-      }
-    ],
     "triggers": [
       {
         "monitorTrigger": {},
@@ -217,7 +206,6 @@
             }
           }
         ],
-        "connectionLabel": "INTEGRATION_GITHUB",
         "outboundEdges": [
           {
             "branchName": "main",

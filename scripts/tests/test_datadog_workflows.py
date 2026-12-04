@@ -21,7 +21,6 @@ APPROVAL_ACTION = "com.datadoghq.slack.send_interactive_message"
 VALUES = {
     "SLACK_TEAM_ID": "TTEAM",
     "SLACK_CHANNEL": "#chan",
-    "GITHUB_CONNECTION_ID": "conn-x",
     "GITHUB_REPO": "owner/repo",
     "WORKFLOW_ENVS": "arin,arin2",
 }
@@ -70,24 +69,25 @@ class DefinitionTest(unittest.TestCase):
         problems = dw.check_definition(broken, json.dumps(broken, ensure_ascii=False))
         self.assertTrue(any("Notify_manual" in p and "readinessGate" in p for p in problems), problems)
 
-    def test_connection_label_names_integration(self):
-        # 실 실행(2026-12-04): 라벨 "GITHUB"는 CONNECTION_INTEGRATION_NOT_ALLOWED_BY_BUNDLE
-        # (integration unknown). org의 기존 Workflow는 INTEGRATION_GITHUB를 쓴다.
+    def test_github_actions_steps_use_integration_not_connection(self):
+        # 실 실행(2026-12-04): GitHub Actions 단계에 Connection을 붙이면
+        # CONNECTION_INTEGRATION_NOT_ALLOWED_BY_BUNDLE. 이 단계는 화면에도 Connection 칸이 없고
+        # Datadog GitHub 연동(GitHub App)으로 인증한다 (org의 동작 중인 Workflow도 connectionEnvs 없음).
+        for wf in dw.WORKFLOWS:
+            with self.subTest(file=wf["file"]):
+                defn, _ = load(wf["file"])
+                self.assertNotIn("connectionEnvs", defn["spec"])
+                for st in defn["spec"]["steps"]:
+                    self.assertNotIn("connectionLabel", st, st["name"])
         defn, _ = load("mitigate-widget.json")
         broken = copy.deepcopy(defn)
-        for s in broken["spec"]["steps"]:
-            if s.get("connectionLabel"):
-                s["connectionLabel"] = "GITHUB"
-        broken["spec"]["connectionEnvs"][0]["connections"][0]["label"] = "GITHUB"
+        for st in broken["spec"]["steps"]:
+            if st["actionId"] == TRIGGER_ACTION:
+                st["connectionLabel"] = "INTEGRATION_GITHUB"
+        broken["spec"]["connectionEnvs"] = [{"env": "default", "connections": [
+            {"connectionId": "<GITHUB_REPO>", "label": "INTEGRATION_GITHUB"}]}]
         problems = dw.check_definition(broken, json.dumps(broken, ensure_ascii=False))
-        self.assertTrue(any("INTEGRATION_" in p for p in problems), problems)
-
-    def test_step_connection_label_is_declared(self):
-        defn, _ = load("mitigate-widget.json")
-        broken = copy.deepcopy(defn)
-        broken["spec"]["connectionEnvs"][0]["connections"][0]["label"] = "INTEGRATION_OTHER"
-        problems = dw.check_definition(broken, json.dumps(broken, ensure_ascii=False))
-        self.assertTrue(any("connectionEnvs" in p for p in problems), problems)
+        self.assertTrue(any("Connection" in p and "Trigger_" in p for p in problems), problems)
 
     def test_every_trigger_step_is_behind_approval(self):
         for wf in dw.WORKFLOWS:
@@ -129,7 +129,6 @@ class DefinitionTest(unittest.TestCase):
         out = json.dumps(dw.render(defn, VALUES), ensure_ascii=False)
         self.assertNotRegex(out, r"<[A-Z_]+>")
         self.assertIn("TTEAM", out)
-        self.assertIn("conn-x", out)
         self.assertIn("arin,arin2", out)
         self.assertIn("owner/repo", out)
 

@@ -12,7 +12,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-PLACEHOLDERS = ("SLACK_TEAM_ID", "SLACK_CHANNEL", "GITHUB_CONNECTION_ID", "GITHUB_REPO", "WORKFLOW_ENVS")
+PLACEHOLDERS = ("SLACK_TEAM_ID", "SLACK_CHANNEL", "GITHUB_REPO", "WORKFLOW_ENVS")
 
 WORKFLOWS = [
     {"file": "mitigate-widget.json", "handle": "ringdog-mitigate-widget",
@@ -78,17 +78,11 @@ def check_definition(defn, raw_text):
         if inbound.get(s.get("name"), 0) >= 2 and not s.get("readinessGate"):
             problems.append("%s 는 들어오는 연결이 %d개라 readinessGate가 필요합니다"
                             % (s["name"], inbound[s["name"]]))
-    declared = set()
-    for env in defn.get("spec", {}).get("connectionEnvs", []):
-        for conn in env.get("connections", []):
-            declared.add(conn.get("label"))
-            if not str(conn.get("label", "")).startswith("INTEGRATION_"):
-                problems.append("connectionEnvs 라벨 '%s'는 INTEGRATION_<종류> 형식이어야 합니다 (예: INTEGRATION_GITHUB)"
-                                % conn.get("label"))
+    # GitHub Actions 단계는 Connection이 아니라 Datadog GitHub 연동(GitHub App)으로 인증한다.
+    # Connection을 붙이면 실행 시 CONNECTION_INTEGRATION_NOT_ALLOWED_BY_BUNDLE (2026-12-04 실측).
     for s in defn.get("spec", {}).get("steps", []):
-        lab = s.get("connectionLabel")
-        if lab and lab not in declared:
-            problems.append("%s 의 connectionLabel '%s'가 connectionEnvs에 없습니다" % (s["name"], lab))
+        if s.get("actionId", "").startswith("com.datadoghq.github.actions.") and s.get("connectionLabel"):
+            problems.append("%s 는 GitHub Actions 단계라 Connection(connectionLabel)을 붙이면 안 됩니다" % s["name"])
     for label, pat in SECRET_PATTERNS:
         if pat.search(raw_text):
             problems.append("비밀 값 의심: %s" % label)
@@ -248,7 +242,7 @@ def delete(c, values, defs_dir):
     return lines
 
 
-REQUIRED_ENV = ("DD_API_KEY", "DD_APP_KEY", "SLACK_TEAM_ID", "SLACK_CHANNEL", "GITHUB_CONNECTION_ID", "WORKFLOW_ENVS")
+REQUIRED_ENV = ("DD_API_KEY", "DD_APP_KEY", "SLACK_TEAM_ID", "SLACK_CHANNEL", "WORKFLOW_ENVS")
 DEFS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "datadog", "workflows")
 
 
