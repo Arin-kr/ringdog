@@ -1,0 +1,88 @@
+name: demo-build
+
+run-name: demo-build ${{ inputs.version }}${{ inputs.force && ' (force)' || '' }}
+
+# 시나리오 ② backend-api 버전 이미지 빌드: 1.0.0 ← main, 1.1.0 ← demo/bad-deploy (고정 매핑).
+# ECR은 모든 환경이 공유하고 환경을 내려도 남는다. 태그가 이미 있으면 건너뛴다 — 다른 사람 시연 중 이미지가 바뀌지 않게.
+# 다시 빌드하려면 force=true. 이미지에는 소스 커밋을 담은 두 번째 태그 <version>-src-<sha7>을 붙인다.
+# 워크플로 자체는 main에서 실행(OIDC), 빌드할 코드만 ref로 checkout.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "이미지 태그 (1.0.0 ← main / 1.1.0 ← demo/bad-deploy)"
+        required: true
+        type: choice
+        options: ["1.0.0", "1.1.0"]
+      force:
+        description: "태그가 이미 있어도 다시 빌드해 덮어쓰기"
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: demo-build-${{ inputs.version }}
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-northeast-2
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  build:
+    name: Build backend-api ${{ inputs.version }}
+    # EKS 노드가 Graviton(ARM)이라 cd.yml처럼 ARM 러너에서 arm64로 빌드
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7   # demo-deploy.sh 함수용 (main)
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Decide
+        id: decide
+        env:
+          VERSION: ${{ inputs.version }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          set -euo pipefail
+          source deploy/demo/demo-deploy.sh
+          ref=$(source_ref "$VERSION")
+          exists=$(image_exists "$VERSION")
+          decision=$(build_decision "$exists" "$FORCE")
+          src_sha=$(git ls-remote origin "refs/heads/${ref}" | cut -c1-7)
+          {
+            echo "ref=${ref}"
+            echo "decision=${decision}"
+          } >> "$GITHUB_OUTPUT"
+          if [ "$decision" = skip ]; then
+            current=$(aws ecr describe-images --repository-name ringdog-backend-api --image-ids "imageTag=${VERSION}" \
+              --query 'imageDetails[0].imageTags' --output text | tr '\t' '\n' | grep -- "-src-" | sed 's/.*-src-//' || true)
+            echo "이미 있음: ringdog-backend-api:${VERSION} (소스 커밋 ${current:-알 수 없음}), ${ref} 최신 ${src_sha}. 다시 빌드하려면 force=true"
+          fi
+      - uses: actions/checkout@v7
+        if: steps.decide.outputs.decision == 'build'
+        with:
+          ref: ${{ steps.decide.outputs.ref }}
+      - name: Source commit
+        if: steps.decide.outputs.decision == 'build'
+        id: src
+        run: echo "sha7=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
+      - id: login-ecr
+        if: steps.decide.outputs.decision == 'build'
+        uses: aws-actions/amazon-ecr-login@v2
+      - uses: docker/setup-buildx-action@v4
+        if: steps.decide.outputs.decision == 'build'
+      - uses: docker/build-push-action@v7
+        if: steps.decide.outputs.decision == 'build'
+        with:
+          context: .
+          file: apps/backend-api/Dockerfile
+          platforms: linux/arm64
+          push: true
+          tags: |
+            ${{ steps.login-ecr.outputs.registry }}/ringdog-backend-api:${{ inputs.version }}
+            ${{ steps.login-ecr.outputs.registry }}/ringdog-backend-api:${{ inputs.version }}-src-${{ steps.src.outputs.sha7 }}
