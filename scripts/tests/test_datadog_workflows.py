@@ -126,6 +126,34 @@ class DefinitionTest(unittest.TestCase):
                                 self.assertTrue(m, q["query"])
                                 self.assertIn(m.group(1) + ":", script)
 
+    def test_widget_approval_reports_current_state_first(self):
+        # 사용자 요청(2026-12-04): "위젯을 끌까요?" 전에 현재 상태(RDS CPU, 인기상품 p95)를 보여 준다.
+        # 조회가 실패해도 승인 메시지는 나가야 한다(요약 단계로 fallback).
+        defn, _ = load("mitigate-widget.json")
+        steps = {s["name"]: s for s in defn["spec"]["steps"]}
+        check_true = [e["nextStepName"] for e in steps["Check_env"]["outboundEdges"] if e["branchName"] == "true"]
+        self.assertEqual(check_true, ["Query_before_widget"])
+        q = steps["Query_before_widget"]
+        self.assertEqual([e["nextStepName"] for e in q["outboundEdges"]], ["Summarize_before_widget"])
+        self.assertEqual([h["fallbackStepName"] for h in q["errorHandlers"]], ["Summarize_before_widget"])
+        self.assertEqual([e["nextStepName"] for e in steps["Summarize_before_widget"]["outboundEdges"]],
+                         ["Approve_widget_off"])
+        prompt = {p["name"]: p["value"] for p in steps["Approve_widget_off"]["parameters"]}["promptText"]
+        self.assertIn("{{ Steps.Summarize_before_widget.data.cpu }}", prompt)
+        self.assertIn("{{ Steps.Summarize_before_widget.data.p95 }}", prompt)
+        self.assertLess(prompt.index("Summarize_before_widget"), prompt.index("끌까요?"))
+
+    def test_p95_under_one_second_shows_ms(self):
+        # 보고의 "p95 0.00초" 방지: 1초 미만은 ms로 표시
+        for wf in dw.WORKFLOWS:
+            with self.subTest(file=wf["file"]):
+                defn, _ = load(wf["file"])
+                for st in defn["spec"]["steps"]:
+                    if st["name"].startswith("Summarize_"):
+                        script = st["parameters"][0]["value"]
+                        self.assertIn("fmtSec(p95)", script, st["name"])
+                        self.assertIn("'ms'", script, st["name"])
+
     def test_every_trigger_step_is_behind_approval(self):
         for wf in dw.WORKFLOWS:
             with self.subTest(file=wf["file"]):

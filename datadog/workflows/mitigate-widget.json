@@ -59,7 +59,7 @@
         "outboundEdges": [
           {
             "branchName": "true",
-            "nextStepName": "Approve_widget_off"
+            "nextStepName": "Query_before_widget"
           },
           {
             "branchName": "false",
@@ -128,6 +128,68 @@
         }
       },
       {
+        "name": "Query_before_widget",
+        "actionId": "com.datadoghq.dd.metrics.queryTimeseriesData",
+        "parameters": [
+          {
+            "name": "range",
+            "value": "5m"
+          },
+          {
+            "name": "queries",
+            "value": [
+              {
+                "data_source": "metrics",
+                "name": "cpu",
+                "query": "{{ Steps.Resolve_env.data.q_rds_cpu }}"
+              },
+              {
+                "data_source": "metrics",
+                "name": "p95",
+                "query": "{{ Steps.Resolve_env.data.q_trending_p95 }}"
+              }
+            ]
+          }
+        ],
+        "outboundEdges": [
+          {
+            "branchName": "main",
+            "nextStepName": "Summarize_before_widget"
+          }
+        ],
+        "errorHandlers": [
+          {
+            "fallbackStepName": "Summarize_before_widget",
+            "retryStrategy": {
+              "kind": "RETRY_STRATEGY_LINEAR",
+              "linear": {
+                "interval": "1s",
+                "maxRetries": 0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "name": "Summarize_before_widget",
+        "actionId": "com.datadoghq.datatransformation.func",
+        "parameters": [
+          {
+            "name": "script",
+            "value": "function lastValue(res, qi) {\n  const attrs = (res && res.data && res.data.attributes) || (res && res.attributes) || res || {};\n  const series = attrs.series || [];\n  const values = attrs.values || [];\n  for (let i = 0; i < series.length; i++) {\n    const s = series[i] || {};\n    if ((s.query_index === undefined ? i : s.query_index) !== qi) continue;\n    const vs = values[i] || [];\n    for (let j = vs.length - 1; j >= 0; j--) if (vs[j] !== null && vs[j] !== undefined) return Number(vs[j]);\n  }\n  return null;\n}\nconst fmtSec = (v) => v === null ? '데이터 없음' : (v < 1 ? Math.round(v * 1000) + 'ms' : v.toFixed(2) + '초');\nconst res = $.Steps.Query_before_widget;\nconst cpu = lastValue(res, 0), p95 = lastValue(res, 1);\nconst fmt = (v, d, unit) => v === null ? '데이터 없음' : v.toFixed(d) + unit;\nconst recovered = p95 !== null && p95 < 1;\nreturn { cpu: fmt(cpu, 0, '%'), p95: fmtSec(p95), recovered: recovered,\n  hint: recovered ? '' : '\\n지표가 아직 회복되지 않았습니다. Actions 실행 상태 확인: https://github.com/<GITHUB_REPO>/actions/workflows/demo-control.yml' };"
+          }
+        ],
+        "outboundEdges": [
+          {
+            "branchName": "main",
+            "nextStepName": "Approve_widget_off"
+          }
+        ],
+        "readinessGate": {
+          "thresholdType": "ANY"
+        }
+      },
+      {
         "name": "Approve_widget_off",
         "actionId": "com.datadoghq.slack.send_interactive_message",
         "parameters": [
@@ -141,7 +203,7 @@
           },
           {
             "name": "promptText",
-            "value": "[{{ Steps.Resolve_env.data.env_name }}] 인기상품 API 지연 — 인기상품 위젯을 끌까요? 코드 버전은 그대로이고 기능 플래그만 끕니다."
+            "value": "[{{ Steps.Resolve_env.data.env_name }}] 인기상품 API 지연 — 현재 RDS CPU {{ Steps.Summarize_before_widget.data.cpu }}, 인기상품 p95 {{ Steps.Summarize_before_widget.data.p95 }}. 인기상품 위젯을 끌까요? 코드 버전은 그대로이고 기능 플래그만 끕니다."
           },
           {
             "name": "actionChoices",
@@ -281,7 +343,7 @@
         "parameters": [
           {
             "name": "script",
-            "value": "function lastValue(res, qi) {\n  const attrs = (res && res.data && res.data.attributes) || (res && res.attributes) || res || {};\n  const series = attrs.series || [];\n  const values = attrs.values || [];\n  for (let i = 0; i < series.length; i++) {\n    const s = series[i] || {};\n    if ((s.query_index === undefined ? i : s.query_index) !== qi) continue;\n    const vs = values[i] || [];\n    for (let j = vs.length - 1; j >= 0; j--) if (vs[j] !== null && vs[j] !== undefined) return Number(vs[j]);\n  }\n  return null;\n}\nconst res = $.Steps.Query_after_widget;\nconst cpu = lastValue(res, 0), p95 = lastValue(res, 1);\nconst fmt = (v, d, unit) => v === null ? '데이터 없음' : v.toFixed(d) + unit;\nconst recovered = p95 !== null && p95 < 1;\nreturn { cpu: fmt(cpu, 0, '%'), p95: fmt(p95, 2, '초'), recovered: recovered,\n  hint: recovered ? '' : '\\n지표가 아직 회복되지 않았습니다. Actions 실행 상태 확인: https://github.com/<GITHUB_REPO>/actions/workflows/demo-control.yml' };"
+            "value": "function lastValue(res, qi) {\n  const attrs = (res && res.data && res.data.attributes) || (res && res.attributes) || res || {};\n  const series = attrs.series || [];\n  const values = attrs.values || [];\n  for (let i = 0; i < series.length; i++) {\n    const s = series[i] || {};\n    if ((s.query_index === undefined ? i : s.query_index) !== qi) continue;\n    const vs = values[i] || [];\n    for (let j = vs.length - 1; j >= 0; j--) if (vs[j] !== null && vs[j] !== undefined) return Number(vs[j]);\n  }\n  return null;\n}\nconst fmtSec = (v) => v === null ? '데이터 없음' : (v < 1 ? Math.round(v * 1000) + 'ms' : v.toFixed(2) + '초');\nconst res = $.Steps.Query_after_widget;\nconst cpu = lastValue(res, 0), p95 = lastValue(res, 1);\nconst fmt = (v, d, unit) => v === null ? '데이터 없음' : v.toFixed(d) + unit;\nconst recovered = p95 !== null && p95 < 1;\nreturn { cpu: fmt(cpu, 0, '%'), p95: fmtSec(p95), recovered: recovered,\n  hint: recovered ? '' : '\\n지표가 아직 회복되지 않았습니다. Actions 실행 상태 확인: https://github.com/<GITHUB_REPO>/actions/workflows/demo-control.yml' };"
           }
         ],
         "outboundEdges": [
@@ -489,7 +551,7 @@
         "parameters": [
           {
             "name": "script",
-            "value": "function lastValue(res, qi) {\n  const attrs = (res && res.data && res.data.attributes) || (res && res.attributes) || res || {};\n  const series = attrs.series || [];\n  const values = attrs.values || [];\n  for (let i = 0; i < series.length; i++) {\n    const s = series[i] || {};\n    if ((s.query_index === undefined ? i : s.query_index) !== qi) continue;\n    const vs = values[i] || [];\n    for (let j = vs.length - 1; j >= 0; j--) if (vs[j] !== null && vs[j] !== undefined) return Number(vs[j]);\n  }\n  return null;\n}\nconst res = $.Steps.Query_after_fix;\nconst cpu = lastValue(res, 0), p95 = lastValue(res, 1);\nconst fmt = (v, d, unit) => v === null ? '데이터 없음' : v.toFixed(d) + unit;\nconst recovered = p95 !== null && p95 < 1;\nreturn { cpu: fmt(cpu, 0, '%'), p95: fmt(p95, 2, '초'), recovered: recovered,\n  hint: recovered ? '' : '\\n지표가 아직 회복되지 않았습니다. Actions 실행 상태 확인: https://github.com/<GITHUB_REPO>/actions/workflows/demo-control.yml' };"
+            "value": "function lastValue(res, qi) {\n  const attrs = (res && res.data && res.data.attributes) || (res && res.attributes) || res || {};\n  const series = attrs.series || [];\n  const values = attrs.values || [];\n  for (let i = 0; i < series.length; i++) {\n    const s = series[i] || {};\n    if ((s.query_index === undefined ? i : s.query_index) !== qi) continue;\n    const vs = values[i] || [];\n    for (let j = vs.length - 1; j >= 0; j--) if (vs[j] !== null && vs[j] !== undefined) return Number(vs[j]);\n  }\n  return null;\n}\nconst fmtSec = (v) => v === null ? '데이터 없음' : (v < 1 ? Math.round(v * 1000) + 'ms' : v.toFixed(2) + '초');\nconst res = $.Steps.Query_after_fix;\nconst cpu = lastValue(res, 0), p95 = lastValue(res, 1);\nconst fmt = (v, d, unit) => v === null ? '데이터 없음' : v.toFixed(d) + unit;\nconst recovered = p95 !== null && p95 < 1;\nreturn { cpu: fmt(cpu, 0, '%'), p95: fmtSec(p95), recovered: recovered,\n  hint: recovered ? '' : '\\n지표가 아직 회복되지 않았습니다. Actions 실행 상태 확인: https://github.com/<GITHUB_REPO>/actions/workflows/demo-control.yml' };"
           }
         ],
         "outboundEdges": [
