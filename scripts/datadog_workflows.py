@@ -70,6 +70,14 @@ def check_definition(defn, raw_text):
     for src, dst in _step_refs(defn):
         if dst not in known:
             problems.append("%s 가 없는 단계 '%s'를 가리킵니다" % (src, dst))
+    inbound = {}
+    for src, dst in _step_refs(defn):
+        if src != "trigger":
+            inbound[dst] = inbound.get(dst, 0) + 1
+    for s in defn.get("spec", {}).get("steps", []):
+        if inbound.get(s.get("name"), 0) >= 2 and not s.get("readinessGate"):
+            problems.append("%s 는 들어오는 연결이 %d개라 readinessGate가 필요합니다"
+                            % (s["name"], inbound[s["name"]]))
     for label, pat in SECRET_PATTERNS:
         if pat.search(raw_text):
             problems.append("비밀 값 의심: %s" % label)
@@ -146,7 +154,7 @@ class DatadogClient:
         status, raw = self.transport(method, self.base + path, dict(self.headers), data)
         text = raw.decode("utf-8", "replace") if raw else ""
         if not 200 <= status < 300:
-            raise ApiError(status, path, text[:300])
+            raise ApiError(status, path, text[:1500])
         return json.loads(text) if text.strip() else {}
 
 

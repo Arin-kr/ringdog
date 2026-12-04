@@ -112,7 +112,10 @@
             "name": "text",
             "value": "[{{ Steps.Resolve_env.data.env_name }}] 승인되지 않았거나 승인 대기 시간이 지났습니다. 수동 대응이 필요합니다."
           }
-        ]
+        ],
+        "readinessGate": {
+          "thresholdType": "ANY"
+        }
       },
       {
         "name": "Notify_dispatch_failed",

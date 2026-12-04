@@ -112,7 +112,10 @@
             "name": "text",
             "value": "[{{ Steps.Resolve_env.data.env_name }}] 승인되지 않았거나 승인 대기 시간이 지났습니다. 수동 대응이 필요합니다."
           }
-        ]
+        ],
+        "readinessGate": {
+          "thresholdType": "ANY"
+        }
       },
       {
         "name": "Notify_dispatch_failed",
@@ -130,7 +133,10 @@
             "name": "text",
             "value": "[{{ Steps.Resolve_env.data.env_name }}] demo-control 실행 요청에 실패했습니다. GitHub Actions 화면을 확인하세요: https://github.com/<GITHUB_REPO>/actions/workflows/demo-control.yml"
           }
-        ]
+        ],
+        "readinessGate": {
+          "thresholdType": "ANY"
+        }
       },
       {
         "name": "Approve_widget_off",
@@ -394,7 +400,10 @@
             "name": "text",
             "value": "[{{ Steps.Resolve_env.data.env_name }}] 위젯 OFF 상태를 유지합니다. 인덱스 적용은 나중에 진행하세요."
           }
-        ]
+        ],
+        "readinessGate": {
+          "thresholdType": "ANY"
+        }
       },
       {
         "name": "Trigger_fix_index",

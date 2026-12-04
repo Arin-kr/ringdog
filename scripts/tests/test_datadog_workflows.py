@@ -60,6 +60,16 @@ class DefinitionTest(unittest.TestCase):
         problems = dw.check_definition(broken, json.dumps(broken, ensure_ascii=False))
         self.assertTrue(any("Nope" in p for p in problems), problems)
 
+    def test_merge_step_needs_readiness_gate(self):
+        # 실 API(2026-12-04): 들어오는 연결(분기+오류 처리)이 2개 이상인 단계는 readinessGate가 없으면 400
+        defn, _ = load("mitigate-widget.json")
+        broken = copy.deepcopy(defn)
+        for s in broken["spec"]["steps"]:
+            if s["name"] == "Notify_manual":
+                s.pop("readinessGate", None)
+        problems = dw.check_definition(broken, json.dumps(broken, ensure_ascii=False))
+        self.assertTrue(any("Notify_manual" in p and "readinessGate" in p for p in problems), problems)
+
     def test_every_trigger_step_is_behind_approval(self):
         for wf in dw.WORKFLOWS:
             with self.subTest(file=wf["file"]):
