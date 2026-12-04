@@ -1,6 +1,6 @@
 # 복사해서 terraform.tfvars로 사용한다(terraform.tfvars는 gitignore 대상).
 github_repos = {
-  dev   = "arin-kr/ringdog"
+  dev   = "Arin-kr/ringdog"   # GitHub 표시 대소문자 그대로 (gh api repos/<owner>/<repo> --jq .full_name)
   share = "mzc-isv-group/ringdog-demo"
 }
 

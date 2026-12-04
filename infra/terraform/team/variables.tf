@@ -6,7 +6,7 @@ variable "datadog_external_id" {
 }
 
 variable "github_repos" {
-  description = "배포 Role을 만들 GitHub repo 맵. key = Role 이름 접미사(ringdog-gha-deploy-<key>), value = owner/name. 예: { dev = \"arin-kr/ringdog\", share = \"mzc-isv-group/ringdog-demo\" }"
+  description = "배포 Role을 만들 GitHub repo 맵. key = Role 이름 접미사(ringdog-gha-deploy-<key>), value = owner/name. 예(GitHub 표시 대소문자 그대로): { dev = \"Arin-kr/ringdog\", share = \"mzc-isv-group/ringdog-demo\" }"
   type        = map(string)
 
   validation {

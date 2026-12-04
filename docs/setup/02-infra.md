@@ -54,6 +54,7 @@ terraform init && terraform apply
 비용이 거의 없으므로 **삭제하지 않고 유지**합니다. 팀원은 건너뜁니다.
 
 1. `infra/terraform/team/terraform.tfvars`(git에 올라가지 않음)에 `github_repos`를 적습니다. key는 Role 이름 접미사, value는 `owner/repo`입니다.
+   **value는 GitHub가 표시하는 대소문자 그대로** 적습니다(`gh api repos/<owner>/<repo> --jq .full_name`으로 확인). Role 신뢰 조건이 대소문자를 구분해서, 다르면 cd가 `Not authorized to perform sts:AssumeRoleWithWebIdentity`로 실패합니다.
    ```hcl
    github_repos = {
      dev   = "<owner>/ringdog"
