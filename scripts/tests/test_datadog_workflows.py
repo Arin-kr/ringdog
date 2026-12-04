@@ -5,6 +5,7 @@
 import copy
 import json
 import os
+import re
 import sys
 import unittest
 
@@ -88,6 +89,42 @@ class DefinitionTest(unittest.TestCase):
             {"connectionId": "<GITHUB_REPO>", "label": "INTEGRATION_GITHUB"}]}]
         problems = dw.check_definition(broken, json.dumps(broken, ensure_ascii=False))
         self.assertTrue(any("Connection" in p and "Trigger_" in p for p in problems), problems)
+
+    def test_metric_query_template_is_whole_value(self):
+        # 실 실행(2026-12-04): 'avg:m{tag:x-{{ Steps.. }}}'처럼 중괄호 안의 템플릿은 치환되지 않고
+        # 그대로 넘어가 400 (Rule 'or_op' didn't match). 쿼리는 템플릿 하나로만 쓴다.
+        for wf in dw.WORKFLOWS:
+            with self.subTest(file=wf["file"]):
+                defn, _ = load(wf["file"])
+                for st in defn["spec"]["steps"]:
+                    for p in st.get("parameters", []):
+                        if p["name"] == "queries":
+                            for q in p["value"]:
+                                if "{{" in q["query"]:
+                                    self.assertRegex(q["query"], r"^\{\{ [A-Za-z0-9_.]+ \}\}$", st["name"])
+        defn, _ = load("mitigate-widget.json")
+        broken = copy.deepcopy(defn)
+        for st in broken["spec"]["steps"]:
+            for p in st.get("parameters", []):
+                if p["name"] == "queries":
+                    p["value"][0]["query"] = "avg:m{tag:x-{{ Steps.Resolve_env.data.env_id }}}"
+        problems = dw.check_definition(broken, json.dumps(broken, ensure_ascii=False))
+        self.assertTrue(any("쿼리" in p for p in problems), problems)
+
+    def test_resolve_env_builds_queries(self):
+        # Resolve_env가 만든 쿼리 이름이 Query 단계에서 쓰는 이름과 맞아야 한다
+        for wf in dw.WORKFLOWS:
+            with self.subTest(file=wf["file"]):
+                defn, _ = load(wf["file"])
+                steps = {s["name"]: s for s in defn["spec"]["steps"]}
+                script = steps["Resolve_env"]["parameters"][0]["value"]
+                for st in defn["spec"]["steps"]:
+                    for p in st.get("parameters", []):
+                        if p["name"] == "queries":
+                            for q in p["value"]:
+                                m = re.match(r"^\{\{ Steps\.Resolve_env\.data\.(\w+) \}\}$", q["query"])
+                                self.assertTrue(m, q["query"])
+                                self.assertIn(m.group(1) + ":", script)
 
     def test_every_trigger_step_is_behind_approval(self):
         for wf in dw.WORKFLOWS:

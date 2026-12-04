@@ -23,6 +23,7 @@ WORKFLOWS = [
 
 ENV_ID_RE = re.compile(r"^[a-z][a-z0-9]{1,11}$")
 PLACEHOLDER_RE = re.compile(r"<([A-Z_]+)>")
+WHOLE_TEMPLATE_RE = re.compile(r"^\{\{ [A-Za-z0-9_.]+ \}\}$")
 SECRET_PATTERNS = [
     ("Slack 토큰", re.compile(r"xoxb-")),
     ("GitHub 토큰", re.compile(r"ghp_|github_pat_")),
@@ -83,6 +84,15 @@ def check_definition(defn, raw_text):
     for s in defn.get("spec", {}).get("steps", []):
         if s.get("actionId", "").startswith("com.datadoghq.github.actions.") and s.get("connectionLabel"):
             problems.append("%s 는 GitHub Actions 단계라 Connection(connectionLabel)을 붙이면 안 됩니다" % s["name"])
+    # 메트릭 쿼리 안의 {tag:x-{{ ... }}} 템플릿은 치환되지 않는다 (2026-12-04 실측: 400 parse error).
+    for s in defn.get("spec", {}).get("steps", []):
+        for p in s.get("parameters", []):
+            if p.get("name") == "queries" and isinstance(p.get("value"), list):
+                for q in p["value"]:
+                    text = str(q.get("query", ""))
+                    if "{{" in text and not WHOLE_TEMPLATE_RE.match(text):
+                        problems.append("%s 쿼리에 템플릿이 섞여 있습니다. 쿼리 전체를 템플릿 하나로 쓰세요: %s"
+                                        % (s["name"], text))
     for label, pat in SECRET_PATTERNS:
         if pat.search(raw_text):
             problems.append("비밀 값 의심: %s" % label)

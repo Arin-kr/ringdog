@@ -27,7 +27,7 @@
         "parameters": [
           {
             "name": "script",
-            "value": "const raw = String($.Trigger.env_name || '');\nconst allowed = '<WORKFLOW_ENVS>'.split(',');\nconst id = raw.startsWith('demo-') ? raw.slice(5) : '';\nlet reason = '';\nif (!/^[a-z][a-z0-9]{1,11}$/.test(id) || id === 'demo') reason = 'env_name 형식이 demo-<env_id>가 아님';\nelse if (!allowed.includes(id)) reason = '허용 목록(WORKFLOW_ENVS)에 없는 환경';\nreturn { env_id: id, env_name: raw, allowed: reason === '' ? 'yes' : 'no', reason: reason };"
+            "value": "const raw = String($.Trigger.env_name || '');\nconst allowed = '<WORKFLOW_ENVS>'.split(',');\nconst id = raw.startsWith('demo-') ? raw.slice(5) : '';\nlet reason = '';\nif (!/^[a-z][a-z0-9]{1,11}$/.test(id) || id === 'demo') reason = 'env_name 형식이 demo-<env_id>가 아님';\nelse if (!allowed.includes(id)) reason = '허용 목록(WORKFLOW_ENVS)에 없는 환경';\n// 쿼리는 여기서 완성한다: 태그 중괄호 안에 Workflow 템플릿을 넣으면 치환되지 않는다\nreturn { env_id: id, env_name: raw, allowed: reason === '' ? 'yes' : 'no', reason: reason,\n  q_blocking: 'max:ringdog.db.blocking_sessions{env:demo-' + id + '}',\n  q_checkout_p95: 'p95:trace.express.request{env:demo-' + id + ',service:ringdog-backend-api,resource_name:post_/api/orders/checkout}' };"
           }
         ],
         "outboundEdges": [
@@ -255,12 +255,12 @@
               {
                 "data_source": "metrics",
                 "name": "p95",
-                "query": "p95:trace.express.request{env:demo-{{ Steps.Resolve_env.data.env_id }},service:ringdog-backend-api,resource_name:post_/api/orders/checkout}"
+                "query": "{{ Steps.Resolve_env.data.q_checkout_p95 }}"
               },
               {
                 "data_source": "metrics",
                 "name": "blocking",
-                "query": "max:ringdog.db.blocking_sessions{env:demo-{{ Steps.Resolve_env.data.env_id }}}"
+                "query": "{{ Steps.Resolve_env.data.q_blocking }}"
               }
             ]
           }
