@@ -1,7 +1,7 @@
 # 데모 시나리오 ② "배포 후 결제 에러 급증" 설계 (개정: Bits 자동 대처)
 
 - 작성일: 2026-12-04
-- 상태: 초안 — 사용자 검토 대기
+- 상태: 승인됨 2026-12-04 — 구현 계획 [`docs/design/plans/2026-12-04-demo-bad-deploy-bits-remediation.md`](../plans/2026-12-04-demo-bad-deploy-bits-remediation.md)
 - 대체하는 문서: [`2026-10-13-demo-bad-deploy-design.md`](./2026-10-13-demo-bad-deploy-design.md) (줄거리·버그·버전 체계는 그대로 이어받고, 대처 방식과 환경 구조를 바꾼다)
 - 시나리오 운영 문서: [`docs/demo/02-bad-deploy/README.md`](../../demo/02-bad-deploy/README.md)
 
