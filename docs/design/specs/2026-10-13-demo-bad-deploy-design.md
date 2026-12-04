@@ -1,5 +1,7 @@
 # 데모 시나리오 ② "배포 후 결제 에러 급증" 설계
 
+> ⛔ **2026-12-04 대체됨** — 개정 설계 [`2026-12-04-demo-bad-deploy-bits-remediation-design.md`](./2026-12-04-demo-bad-deploy-bits-remediation-design.md) (롤백을 Bits Autonomous Ops로, per-user 환경 반영). 줄거리·버그·버전 체계는 이 문서를 이어받는다.
+
 - 작성일: 2026-10-13
 - 상태: 승인됨 — 구현 계획 [`docs/design/plans/2026-10-13-demo-bad-deploy.md`](../plans/2026-10-13-demo-bad-deploy.md)
 - 시나리오 운영 문서(대본·진행 현황): [`docs/demo/02-bad-deploy/README.md`](../../demo/02-bad-deploy/README.md)

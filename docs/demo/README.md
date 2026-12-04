@@ -6,7 +6,7 @@
 | # | 시나리오 | 주요 기능 | 상태 |
 |---|---|---|---|
 | 01 | [타임세일 트래픽 폭주 → DB 병목](./01-flash-sale-db/README.md) | Infra, APM, Logs, RUM, DBM, Bits AI SRE/Chat, Workflow Automation, MCP | 📝 설계 초안 (회의 검토) — **먼저 구축**, 공통 기반 포함 |
-| 02 | [배포 후 결제 에러 급증](./02-bad-deploy/README.md) | APM, RUM, Logs, Watchdog, Bits AI SRE/Chat, Workflow Automation, MCP | ⏸ 설계·계획 완료, ① 구축 후 진행 (① 환경 재사용) |
+| 02 | [배포 후 결제 에러 급증](./02-bad-deploy/README.md) | APM, RUM, Logs, Bits Autonomous Ops(Detection·Investigation·Remediation), Workflow Automation(예비), MCP | 🔄 2026-12-04 설계 개정(Bits 자동 대처)·코드 구현, 실환경 검증 대기 (① 환경 재사용) |
 
 ## 후보 시나리오 (미착수)
 

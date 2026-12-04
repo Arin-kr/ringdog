@@ -1,5 +1,7 @@
 # 데모 시나리오 ② "배포 후 결제 에러 급증" 구현 계획
 
+> ⛔ **2026-12-04 대체됨** — [`2026-12-04-demo-bad-deploy-bits-remediation.md`](./2026-12-04-demo-bad-deploy-bits-remediation.md). 버그 브랜치 Task 5만 새 계획 Task 2가 그대로 가져다 쓴다.
+
 > ⚠️ 공통 기반(Task 1·2·3·6 해당 부분)은 시나리오 ① 계획 `2026-10-16-demo-flash-sale-db.md` Task 1·2·3·10에서 구현됨. 이 계획은 ② 전용 Task만 다룬다.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
