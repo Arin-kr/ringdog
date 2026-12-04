@@ -42,11 +42,15 @@ clusterAgent:
                 )
                 SELECT
                   count(*) FILTER (WHERE now() - a.xact_start > interval '30 seconds') AS blocking_sessions,
-                  (SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock') AS blocked_sessions
+                  (SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock') AS blocked_sessions,
+                  -- 막고 있는 세션 중 가장 오래 열린 트랜잭션의 경과 초 (없으면 0). 2차 승인 메시지에 표시
+                  coalesce(max(extract(epoch FROM now() - a.xact_start)), 0) AS blocking_age_seconds
                 FROM blockers b
                 JOIN pg_stat_activity a ON a.pid = b.pid
               columns:
                 - name: blocking_sessions
                   type: gauge
                 - name: blocked_sessions
+                  type: gauge
+                - name: blocking_age_seconds
                   type: gauge

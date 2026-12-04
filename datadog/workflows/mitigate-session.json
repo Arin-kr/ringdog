@@ -27,7 +27,7 @@
         "parameters": [
           {
             "name": "script",
-            "value": "const raw = String($.Trigger.env_name || '');\nconst allowed = '<WORKFLOW_ENVS>'.split(',');\nconst id = raw.startsWith('demo-') ? raw.slice(5) : '';\nlet reason = '';\nif (!/^[a-z][a-z0-9]{1,11}$/.test(id) || id === 'demo') reason = 'env_name 형식이 demo-<env_id>가 아님';\nelse if (!allowed.includes(id)) reason = '허용 목록(WORKFLOW_ENVS)에 없는 환경';\n// 쿼리는 여기서 완성한다: 태그 중괄호 안에 Workflow 템플릿을 넣으면 치환되지 않는다\nreturn { env_id: id, env_name: raw, allowed: reason === '' ? 'yes' : 'no', reason: reason,\n  q_blocking: 'max:ringdog.db.blocking_sessions{env:demo-' + id + '}',\n  q_checkout_p95: 'p95:trace.express.request{env:demo-' + id + ',service:ringdog-backend-api,resource_name:post_/api/orders/checkout}' };"
+            "value": "const raw = String($.Trigger.env_name || '');\nconst allowed = '<WORKFLOW_ENVS>'.split(',');\nconst id = raw.startsWith('demo-') ? raw.slice(5) : '';\nlet reason = '';\nif (!/^[a-z][a-z0-9]{1,11}$/.test(id) || id === 'demo') reason = 'env_name 형식이 demo-<env_id>가 아님';\nelse if (!allowed.includes(id)) reason = '허용 목록(WORKFLOW_ENVS)에 없는 환경';\n// 쿼리는 여기서 완성한다: 태그 중괄호 안에 Workflow 템플릿을 넣으면 치환되지 않는다\nreturn { env_id: id, env_name: raw, allowed: reason === '' ? 'yes' : 'no', reason: reason,\n  q_blocking: 'max:ringdog.db.blocking_sessions{env:demo-' + id + '}',\n  q_blocking_age: 'max:ringdog.db.blocking_age_seconds{env:demo-' + id + '}',\n  q_checkout_p95: 'p95:trace.express.request{env:demo-' + id + ',service:ringdog-backend-api,resource_name:post_/api/orders/checkout}' };"
           }
         ],
         "outboundEdges": [
@@ -59,7 +59,7 @@
         "outboundEdges": [
           {
             "branchName": "true",
-            "nextStepName": "Approve_kill_session"
+            "nextStepName": "Query_before_session"
           },
           {
             "branchName": "false",
@@ -125,6 +125,73 @@
         ]
       },
       {
+        "name": "Query_before_session",
+        "actionId": "com.datadoghq.dd.metrics.queryTimeseriesData",
+        "parameters": [
+          {
+            "name": "range",
+            "value": "5m"
+          },
+          {
+            "name": "queries",
+            "value": [
+              {
+                "data_source": "metrics",
+                "name": "p95",
+                "query": "{{ Steps.Resolve_env.data.q_checkout_p95 }}"
+              },
+              {
+                "data_source": "metrics",
+                "name": "blocking",
+                "query": "{{ Steps.Resolve_env.data.q_blocking }}"
+              },
+              {
+                "data_source": "metrics",
+                "name": "age",
+                "query": "{{ Steps.Resolve_env.data.q_blocking_age }}"
+              }
+            ]
+          }
+        ],
+        "outboundEdges": [
+          {
+            "branchName": "main",
+            "nextStepName": "Summarize_before_session"
+          }
+        ],
+        "errorHandlers": [
+          {
+            "fallbackStepName": "Summarize_before_session",
+            "retryStrategy": {
+              "kind": "RETRY_STRATEGY_LINEAR",
+              "linear": {
+                "interval": "1s",
+                "maxRetries": 0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "name": "Summarize_before_session",
+        "actionId": "com.datadoghq.datatransformation.func",
+        "parameters": [
+          {
+            "name": "script",
+            "value": "function lastValue(res, qi) {\n  const attrs = (res && res.data && res.data.attributes) || (res && res.attributes) || res || {};\n  const series = attrs.series || [];\n  const values = attrs.values || [];\n  for (let i = 0; i < series.length; i++) {\n    const s = series[i] || {};\n    if ((s.query_index === undefined ? i : s.query_index) !== qi) continue;\n    const vs = values[i] || [];\n    for (let j = vs.length - 1; j >= 0; j--) if (vs[j] !== null && vs[j] !== undefined) return Number(vs[j]);\n  }\n  return null;\n}\nconst fmtSec = (v) => v === null ? '데이터 없음' : (v < 1 ? Math.round(v * 1000) + 'ms' : v.toFixed(2) + '초');\nconst fmtAge = (v) => v === null ? '데이터 없음' : (v < 60 ? Math.round(v) + '초' : Math.floor(v / 60) + '분 ' + Math.round(v % 60) + '초');\nconst res = $.Steps.Query_before_session;\nconst p95 = lastValue(res, 0), blocking = lastValue(res, 1), age = lastValue(res, 2);\nreturn { p95: fmtSec(p95), blocking: blocking === null ? '데이터 없음' : String(Math.round(blocking)) + '개',\n  age: blocking === null || blocking === 0 ? '없음' : fmtAge(age) };"
+          }
+        ],
+        "outboundEdges": [
+          {
+            "branchName": "main",
+            "nextStepName": "Approve_kill_session"
+          }
+        ],
+        "readinessGate": {
+          "thresholdType": "ANY"
+        }
+      },
+      {
         "name": "Approve_kill_session",
         "actionId": "com.datadoghq.slack.send_interactive_message",
         "parameters": [
@@ -138,7 +205,7 @@
           },
           {
             "name": "promptText",
-            "value": "[{{ Steps.Resolve_env.data.env_name }}] DB 블로킹 세션 지속 — 세일가 반영 배치 세션을 끊을까요? 진행 중이던 세일가 반영은 롤백되고, 안전 모드(50개씩 커밋)로 자동 재실행합니다."
+            "value": "[{{ Steps.Resolve_env.data.env_name }}] DB 블로킹 세션 지속 — 현재 checkout p95 {{ Steps.Summarize_before_session.data.p95 }}, 블로킹 세션 {{ Steps.Summarize_before_session.data.blocking }}(가장 오래 막은 트랜잭션 {{ Steps.Summarize_before_session.data.age }}). 세일가 반영 배치 세션을 끊을까요? 진행 중이던 세일가 반영은 롤백되고, 안전 모드(50개씩 커밋)로 자동 재실행합니다."
           },
           {
             "name": "actionChoices",

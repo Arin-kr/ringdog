@@ -143,6 +143,34 @@ class DefinitionTest(unittest.TestCase):
         self.assertIn("{{ Steps.Summarize_before_widget.data.p95 }}", prompt)
         self.assertLess(prompt.index("Summarize_before_widget"), prompt.index("끌까요?"))
 
+    def test_session_approval_reports_current_state_first(self):
+        # 사용자 요청(2026-12-04): "배치 세션을 끊을까요?" 전에 checkout p95, 블로킹 세션 수,
+        # 가장 오래 막고 있는 트랜잭션 경과 시간을 보여 준다. 조회 실패해도 승인은 나간다.
+        defn, _ = load("mitigate-session.json")
+        steps = {s["name"]: s for s in defn["spec"]["steps"]}
+        check_true = [e["nextStepName"] for e in steps["Check_env"]["outboundEdges"] if e["branchName"] == "true"]
+        self.assertEqual(check_true, ["Query_before_session"])
+        q = steps["Query_before_session"]
+        self.assertEqual([e["nextStepName"] for e in q["outboundEdges"]], ["Summarize_before_session"])
+        self.assertEqual([h["fallbackStepName"] for h in q["errorHandlers"]], ["Summarize_before_session"])
+        queries = {p["name"]: p["value"] for p in q["parameters"]}["queries"]
+        self.assertIn("{{ Steps.Resolve_env.data.q_blocking_age }}", [x["query"] for x in queries])
+        self.assertEqual([e["nextStepName"] for e in steps["Summarize_before_session"]["outboundEdges"]],
+                         ["Approve_kill_session"])
+        prompt = {p["name"]: p["value"] for p in steps["Approve_kill_session"]["parameters"]}["promptText"]
+        for field in ("p95", "blocking", "age"):
+            self.assertIn("{{ Steps.Summarize_before_session.data.%s }}" % field, prompt)
+        self.assertLess(prompt.index("Summarize_before_session"), prompt.index("끊을까요?"))
+
+    def test_blocking_age_metric_is_collected_by_agent(self):
+        # Workflow가 조회하는 ringdog.db.blocking_age_seconds는 Agent 커스텀 쿼리의 컬럼이어야 한다
+        defn, raw = load("mitigate-session.json")
+        self.assertIn("ringdog.db.blocking_age_seconds", raw)
+        agent = open(os.path.join(HERE, "..", "..", "deploy", "helm", "datadog-agent", "postgres-values.tmpl.yaml"),
+                     encoding="utf-8").read()
+        self.assertIn("- name: blocking_age_seconds", agent)
+        self.assertIn("AS blocking_age_seconds", agent)
+
     def test_p95_under_one_second_shows_ms(self):
         # 보고의 "p95 0.00초" 방지: 1초 미만은 ms로 표시
         for wf in dw.WORKFLOWS:
