@@ -9,7 +9,7 @@ describe("calculateOrderTotal", () => {
         { price: 10000, quantity: 2 },
         { price: 5000, quantity: 1 },
       ],
-      undefined,
+      "",
     );
     expect(result.subtotal).toBe(25000);
   });
@@ -28,9 +28,15 @@ describe("calculateOrderTotal", () => {
   });
 
   it("handles a single-item cart with no coupon", () => {
-    const result = calculateOrderTotal([{ price: 4999, quantity: 1 }], undefined);
+    const result = calculateOrderTotal([{ price: 4999, quantity: 1 }], "");
     expect(result.subtotal).toBe(4999);
     expect(result.totalAmount).toBe(4999);
     expect(result.isDemoCoupon).toBe(false);
+  });
+
+  it("accepts the demo coupon case-insensitively and ignores surrounding spaces", () => {
+    const result = calculateOrderTotal([{ price: 10000, quantity: 1 }], "  ringdog100 ");
+    expect(result.isDemoCoupon).toBe(true);
+    expect(result.totalAmount).toBe(0);
   });
 });

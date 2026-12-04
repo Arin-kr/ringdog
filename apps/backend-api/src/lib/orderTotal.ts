@@ -13,9 +13,10 @@ export interface OrderTotalResult {
 
 export function calculateOrderTotal(
   items: OrderTotalItem[],
-  couponCode: string | undefined,
+  couponCode: string,
 ): OrderTotalResult {
-  const isDemoCoupon = couponCode === DEMO_COUPON_CODE;
+  // 쿠폰 코드 대소문자·앞뒤 공백 무시
+  const isDemoCoupon = couponCode.trim().toUpperCase() === DEMO_COUPON_CODE;
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const totalAmount = isDemoCoupon ? 0 : subtotal;
   return { subtotal, totalAmount, isDemoCoupon };

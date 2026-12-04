@@ -25,7 +25,7 @@ ordersRouter.post(
       return;
     }
 
-    const { coupon_code: couponCode } = req.body as { coupon_code?: string };
+    const { coupon_code: couponCode } = req.body as { coupon_code: string };
     const userId = req.userId as string;
 
     try {
