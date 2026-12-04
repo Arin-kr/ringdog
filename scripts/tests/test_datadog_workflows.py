@@ -192,6 +192,19 @@ class DefinitionTest(unittest.TestCase):
             st = [s for s in defn["spec"]["steps"] if s["name"] == name][0]
             self.assertIn(url, {p["name"]: p["value"] for p in st["parameters"]}["text"], name)
 
+    def test_after_queries_fall_back_to_report(self):
+        # 리뷰 Important 2: 대처 뒤 지표 조회가 실패해도 보고(와 1차의 두 번째 승인)는 나가야 한다
+        pairs = {"mitigate-widget.json": [("Query_after_widget", "Summarize_after_widget"),
+                                          ("Query_after_fix", "Summarize_after_fix")],
+                 "mitigate-session.json": [("Query_after_kill", "Summarize_after_kill")]}
+        for f, items in pairs.items():
+            defn, _ = load(f)
+            steps = {s["name"]: s for s in defn["spec"]["steps"]}
+            for q, summ in items:
+                with self.subTest(step=q):
+                    self.assertEqual([h["fallbackStepName"] for h in steps[q].get("errorHandlers", [])], [summ])
+                    self.assertEqual(steps[summ].get("readinessGate"), {"thresholdType": "ANY"})
+
     def test_p95_under_one_second_shows_ms(self):
         # 보고의 "p95 0.00초" 방지: 1초 미만은 ms로 표시
         for wf in dw.WORKFLOWS:
@@ -232,6 +245,28 @@ class DefinitionTest(unittest.TestCase):
         defn, _ = load("mitigate-session.json")
         for secret in ["xoxb-123", "ghp_abc", "github_pat_abc", "123456789012",
                        "0f8fad5b-d9cb-469f-a165-70867728950e"]:
+            with self.subTest(secret=secret):
+                d = copy.deepcopy(defn)
+                d["description"] = "x " + secret
+                problems = dw.check_definition(d, json.dumps(d, ensure_ascii=False))
+                self.assertTrue(problems)
+
+    def test_check_flags_literal_slack_and_repo_values(self):
+        # 리뷰 Important 3: teamId·channel·repository는 자리표시여야 한다 (public repo)
+        defn, _ = load("mitigate-session.json")
+        for field, value in (("teamId", "T0ABCDEFGH"), ("channel", "#데모"), ("repository", "someone/ringdog")):
+            with self.subTest(field=field):
+                d = copy.deepcopy(defn)
+                for st in d["spec"]["steps"]:
+                    for p in st.get("parameters", []):
+                        if p["name"] == field:
+                            p["value"] = value
+                problems = dw.check_definition(d, json.dumps(d, ensure_ascii=False))
+                self.assertTrue(any(field in p for p in problems), problems)
+
+    def test_check_flags_slack_ids_and_emails(self):
+        defn, _ = load("mitigate-session.json")
+        for secret in ["C0ABCDEFGH", "U01ABCDEFG", "someone@example.com"]:
             with self.subTest(secret=secret):
                 d = copy.deepcopy(defn)
                 d["description"] = "x " + secret
@@ -394,6 +429,8 @@ class ApplyTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             dw.apply(client(t), VALUES, DEFS_DIR)
         self.assertEqual(t.of("PUT"), [])
+        # 리뷰 Important 1: 모니터 중복이면 Workflow도 바꾸지 않는다 (읽기를 모두 끝낸 뒤 쓰기)
+        self.assertEqual(t.of("POST") + t.of("PATCH"), [])
 
     def test_apply_ignores_monitors_with_longer_names(self):
         mons = [{"id": 9, "name": WIDGET_MON + " (copy)", "message": "x"},

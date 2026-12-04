@@ -337,6 +337,18 @@
             "branchName": "main",
             "nextStepName": "Summarize_after_kill"
           }
+        ],
+        "errorHandlers": [
+          {
+            "fallbackStepName": "Summarize_after_kill",
+            "retryStrategy": {
+              "kind": "RETRY_STRATEGY_LINEAR",
+              "linear": {
+                "interval": "1s",
+                "maxRetries": 0
+              }
+            }
+          }
         ]
       },
       {
@@ -353,7 +365,10 @@
             "branchName": "main",
             "nextStepName": "Report_recovered"
           }
-        ]
+        ],
+        "readinessGate": {
+          "thresholdType": "ANY"
+        }
       },
       {
         "name": "Report_recovered",

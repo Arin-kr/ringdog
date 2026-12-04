@@ -335,6 +335,18 @@
             "branchName": "main",
             "nextStepName": "Summarize_after_widget"
           }
+        ],
+        "errorHandlers": [
+          {
+            "fallbackStepName": "Summarize_after_widget",
+            "retryStrategy": {
+              "kind": "RETRY_STRATEGY_LINEAR",
+              "linear": {
+                "interval": "1s",
+                "maxRetries": 0
+              }
+            }
+          }
         ]
       },
       {
@@ -351,7 +363,10 @@
             "branchName": "main",
             "nextStepName": "Report_widget_off"
           }
-        ]
+        ],
+        "readinessGate": {
+          "thresholdType": "ANY"
+        }
       },
       {
         "name": "Report_widget_off",
@@ -543,6 +558,18 @@
             "branchName": "main",
             "nextStepName": "Summarize_after_fix"
           }
+        ],
+        "errorHandlers": [
+          {
+            "fallbackStepName": "Summarize_after_fix",
+            "retryStrategy": {
+              "kind": "RETRY_STRATEGY_LINEAR",
+              "linear": {
+                "interval": "1s",
+                "maxRetries": 0
+              }
+            }
+          }
         ]
       },
       {
@@ -559,7 +586,10 @@
             "branchName": "main",
             "nextStepName": "Report_fixed"
           }
-        ]
+        ],
+        "readinessGate": {
+          "thresholdType": "ANY"
+        }
       },
       {
         "name": "Report_fixed",

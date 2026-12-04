@@ -28,6 +28,8 @@ SECRET_PATTERNS = [
     ("Slack 토큰", re.compile(r"xoxb-")),
     ("GitHub 토큰", re.compile(r"ghp_|github_pat_")),
     ("12자리 숫자(계정/org ID 의심)", re.compile(r"\b\d{12}\b")),
+    ("Slack ID(워크스페이스·채널·사용자) 의심", re.compile(r"\b[TCUW]0[A-Z0-9]{7,}\b")),
+    ("이메일 주소", re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")),
     ("UUID(Connection ID 의심)", re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b")),
 ]
 
@@ -93,6 +95,12 @@ def check_definition(defn, raw_text):
                     if "{{" in text and not WHOLE_TEMPLATE_RE.match(text):
                         problems.append("%s 쿼리에 템플릿이 섞여 있습니다. 쿼리 전체를 템플릿 하나로 쓰세요: %s"
                                         % (s["name"], text))
+    # Slack·GitHub 대상은 항상 자리표시로 둔다 (public repo)
+    must = {"teamId": "<SLACK_TEAM_ID>", "channel": "<SLACK_CHANNEL>", "repository": "<GITHUB_REPO>"}
+    for s in defn.get("spec", {}).get("steps", []):
+        for p in s.get("parameters", []):
+            if p.get("name") in must and p.get("value") != must[p["name"]]:
+                problems.append("%s 의 %s 값은 %s 자리표시여야 합니다" % (s["name"], p["name"], must[p["name"]]))
     for label, pat in SECRET_PATTERNS:
         if pat.search(raw_text):
             problems.append("비밀 값 의심: %s" % label)
@@ -215,6 +223,8 @@ def _existing_ids(c, names):
 def apply(c, values, defs_dir):
     envs, rendered = _rendered(values, defs_dir)
     existing = _existing_ids(c, [r["name"] for _, r in rendered])
+    # 읽기(중복 검사)를 모두 끝낸 뒤에 쓴다: 모니터가 중복이면 Workflow도 바꾸지 않는다
+    monitors = [(wf, find_monitor(c, wf["monitor"])) for wf, _ in rendered]
     lines = []
     for _, attrs in rendered:
         wid = existing.get(attrs["name"])
@@ -225,7 +235,6 @@ def apply(c, values, defs_dir):
         else:
             res = c.request("POST", "/api/v2/workflows", {"data": {"type": "workflows", "attributes": attrs}})
             lines.append("Workflow 생성: %s (%s)" % (attrs["name"], (res.get("data") or {}).get("id")))
-    monitors = [(wf, find_monitor(c, wf["monitor"])) for wf, _ in rendered]
     for wf, m in monitors:
         msg = upsert_trigger_line(m.get("message", ""), build_trigger_line(wf["handle"], envs))
         c.request("PUT", "/api/v1/monitor/%s" % m["id"], {"message": msg})
