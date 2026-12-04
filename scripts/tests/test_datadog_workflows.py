@@ -70,6 +70,25 @@ class DefinitionTest(unittest.TestCase):
         problems = dw.check_definition(broken, json.dumps(broken, ensure_ascii=False))
         self.assertTrue(any("Notify_manual" in p and "readinessGate" in p for p in problems), problems)
 
+    def test_connection_label_names_integration(self):
+        # 실 실행(2026-12-04): 라벨 "GITHUB"는 CONNECTION_INTEGRATION_NOT_ALLOWED_BY_BUNDLE
+        # (integration unknown). org의 기존 Workflow는 INTEGRATION_GITHUB를 쓴다.
+        defn, _ = load("mitigate-widget.json")
+        broken = copy.deepcopy(defn)
+        for s in broken["spec"]["steps"]:
+            if s.get("connectionLabel"):
+                s["connectionLabel"] = "GITHUB"
+        broken["spec"]["connectionEnvs"][0]["connections"][0]["label"] = "GITHUB"
+        problems = dw.check_definition(broken, json.dumps(broken, ensure_ascii=False))
+        self.assertTrue(any("INTEGRATION_" in p for p in problems), problems)
+
+    def test_step_connection_label_is_declared(self):
+        defn, _ = load("mitigate-widget.json")
+        broken = copy.deepcopy(defn)
+        broken["spec"]["connectionEnvs"][0]["connections"][0]["label"] = "INTEGRATION_OTHER"
+        problems = dw.check_definition(broken, json.dumps(broken, ensure_ascii=False))
+        self.assertTrue(any("connectionEnvs" in p for p in problems), problems)
+
     def test_every_trigger_step_is_behind_approval(self):
         for wf in dw.WORKFLOWS:
             with self.subTest(file=wf["file"]):

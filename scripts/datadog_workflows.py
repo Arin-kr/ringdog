@@ -78,6 +78,17 @@ def check_definition(defn, raw_text):
         if inbound.get(s.get("name"), 0) >= 2 and not s.get("readinessGate"):
             problems.append("%s 는 들어오는 연결이 %d개라 readinessGate가 필요합니다"
                             % (s["name"], inbound[s["name"]]))
+    declared = set()
+    for env in defn.get("spec", {}).get("connectionEnvs", []):
+        for conn in env.get("connections", []):
+            declared.add(conn.get("label"))
+            if not str(conn.get("label", "")).startswith("INTEGRATION_"):
+                problems.append("connectionEnvs 라벨 '%s'는 INTEGRATION_<종류> 형식이어야 합니다 (예: INTEGRATION_GITHUB)"
+                                % conn.get("label"))
+    for s in defn.get("spec", {}).get("steps", []):
+        lab = s.get("connectionLabel")
+        if lab and lab not in declared:
+            problems.append("%s 의 connectionLabel '%s'가 connectionEnvs에 없습니다" % (s["name"], lab))
     for label, pat in SECRET_PATTERNS:
         if pat.search(raw_text):
             problems.append("비밀 값 의심: %s" % label)

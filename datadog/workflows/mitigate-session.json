@@ -18,7 +18,7 @@
         "connections": [
           {
             "connectionId": "<GITHUB_CONNECTION_ID>",
-            "label": "GITHUB"
+            "label": "INTEGRATION_GITHUB"
           }
         ]
       }
@@ -217,7 +217,7 @@
             }
           }
         ],
-        "connectionLabel": "GITHUB",
+        "connectionLabel": "INTEGRATION_GITHUB",
         "outboundEdges": [
           {
             "branchName": "main",
