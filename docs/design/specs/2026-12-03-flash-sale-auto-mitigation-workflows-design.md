@@ -147,7 +147,7 @@ bash scripts/datadog-workflows.sh delete   # Workflow 삭제 + 모니터 연결 
 - 필요한 환경변수: `DD_API_KEY`, `DD_APP_KEY`(`workflows_write`, `workflows_read`, `monitors_read`, `monitors_write`), `DD_SITE`(기본 `datadoghq.com`), `SLACK_TEAM_ID`, `SLACK_CHANNEL`, `GITHUB_CONNECTION_ID`, `WORKFLOW_ENVS`(5.2.1). 하나라도 없으면 무엇이 빠졌는지 말하고 아무것도 바꾸지 않고 끝낸다. 값은 화면에 출력하지 않는다.
 - `apply`: 목록에서 이름이 정확히 같은 Workflow를 찾는다 → 없으면 `POST`, 하나면 `PATCH`, 둘 이상이면 중단(사람이 정리). `published: true`로 둔다(모니터 자동 실행 조건).
 - 치환 후 남은 `<...>` 자리표시가 있으면 중단한다.
-- 실행 위치: WSL bash(다른 스크립트와 같음). JSON 처리는 `node`(WSL에 `jq` 없음, 기존 `datadog/tests/check-env.sh`와 같은 방식).
+- 실행 위치: WSL bash(다른 스크립트와 같음). JSON 처리와 API 호출은 Python 3 표준 라이브러리(`scripts/datadog_workflows.py`)로 한다. WSL에 `jq`·`node`가 없고 `python3`은 있기 때문이다(2026-12-04 확인, 계획 단계 결정).
 - `check`는 정의 파일만 본다: JSON 파싱, 모든 `nextStepName`·`startStepNames`·`fallbackStepName`이 있는 단계를 가리키는지, 자리표시 외 비밀 값 패턴(`xoxb-`, `ghp_`, `github_pat_`, 12자리 숫자, UUID 형태 Connection ID)이 없는지. 테스트(`scripts/tests/datadog-workflows-test.sh`)가 이것과 치환 로직을 검사한다.
 
 ### 5.7 사전 준비 (사용자, 한 번)
