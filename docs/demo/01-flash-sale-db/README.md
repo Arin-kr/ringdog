@@ -39,7 +39,7 @@
 | F5 | HPA + metrics-server + EKS 노드 3대 고정·전 Pod requests/limits, 세일가 반영 배치 Job `inventory-batch` (장애 모드: 트랜잭션 1개·마지막에 커밋 / 안전 모드: 50개씩 커밋, 진행 로그, 서비스 태그) | ✅ 완료 | HPA 1→4, 장애 배치 약 30분 실행(1,200개 × 1.5초), 안전 모드 약 17초에 1,200/1,200 확인. 설계 4.1.1·4.6 |
 | F6 | `demo-control.yml` (inject / mitigate / fix-index / reset + seed / start / spike / stop), `scripts/demo-up.sh`·`demo-down.sh` | ✅ 완료 | `demo-up`·`demo-down`·`inject`·`mitigate`(widget·session)·`fix-index`·`reset` 확인. reset 원복(세일가·인덱스·시연 PR)과 세션 종료 범위(manual-check 블로커는 안 끊김) 검증 완료(2026-10-21). 급증 프로필은 위젯 호출 35%·주문 내역 10% |
 | F7 | 모니터: Composite(사람 알림), 인기상품 API 지연 지속, DB 블로킹 세션 지속 | 🔄 진행 중 | 5개 생성(MCP, draft 상태 — publish 필요), 정의는 [`datadog/monitors`](../../../datadog/README.md). 남은 것: publish, Composite에 Bits AI SRE 켜기(UI) |
-| F8 | 자동 대처 Workflow (선택, 개발 repo 작업) | ⬜ 대기 | 수동 대처(`demo-control.sh`)가 기본 경로 |
+| F8 | 자동 대처 Workflow (선택, 개발 repo 작업) | 🔄 진행 중 | 정의 파일 + `scripts/datadog-workflows.sh` (개발 repo 전용), 실환경 검증 대기. [datadog-workflow.md](./datadog-workflow.md). 수동 대처(`demo-control.sh`)가 기본 경로 |
 | F9 | 데모 대시보드 | ✅ 완료 | `[RingDog demo] 01 타임세일 DB 병목` (2026-10-22), 정의 `datadog/dashboards/demo-flash-sale-db.json` |
 | F10 | MCP 근본 수정 시연 리허설 | ⬜ 대기 | |
 | R | 전체 리허설 (타이밍·장애 강도 조정) | ⬜ 대기 | RDS CPU 크레딧 영향 확인 |
