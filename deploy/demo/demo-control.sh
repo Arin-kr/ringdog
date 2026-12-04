@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 시나리오 ① 시연 조작. .github/workflows/demo-control.yml이 실행한다.
-# 사용: demo-control.sh <seed|start|spike|inject|mitigate|fix-index|reset|stop> [widget|session]
+# 사용: demo-control.sh <seed|start|spike|coupon|inject|mitigate|fix-index|reset|stop> [widget|session]
 #   mitigate만 두 번째 인자를 쓴다: widget = 1차 대처(위젯 OFF), session = 2차 대처(배치 세션 종료 + 안전 모드 재실행)
 #   환경변수 ENV_ID(필수, 워크플로가 넣음)와 DD_ENV(= demo-<ENV_ID>, 배치 Job의 Datadog env)가 필요하다
 #   시연 PR 브랜치 이름은 `demo/fix-index-<env_id>-...` (reset은 자기 env_id 접두어의 PR만 닫는다)
@@ -60,7 +60,7 @@ check_batch_image() {
   echo "$image"
 }
 
-# traffic_args <normal|spike> <target-url> → helm --set 인자 (stdout, 한 줄에 하나)
+# traffic_args <normal|spike|coupon> <target-url> → helm --set 인자 (stdout, 한 줄에 하나)
 traffic_args() {
   local profile="$1" url="$2"
   echo "--set=trafficGen.enabled=true"
@@ -71,12 +71,19 @@ traffic_args() {
     echo "--set=trafficGen.checkoutRatio=0.25"
     echo "--set=trafficGen.trendingRatio=0.35"
     echo "--set=trafficGen.ordersRatio=0.1"
+    echo "--set=trafficGen.couponRatio=0"
   else
     echo "--set=trafficGen.apiRatePerMin=30"
     echo "--set=trafficGen.apiUsers=5"
     echo "--set=trafficGen.checkoutRatio=1"
     echo "--set=trafficGen.trendingRatio=1"
     echo "--set=trafficGen.ordersRatio=1"
+    # coupon = 시나리오 ② 평시 트래픽 + 주문 절반에 쿠폰. 나머지 프로필은 쿠폰을 0으로 되돌린다 (② 뒤 ① 시연에 남지 않게)
+    if [ "$profile" = "coupon" ]; then
+      echo "--set=trafficGen.couponRatio=0.5"
+    else
+      echo "--set=trafficGen.couponRatio=0"
+    fi
   fi
 }
 
@@ -173,6 +180,10 @@ main() {
       ;;
     spike)
       helm_traffic spike
+      ;;
+    coupon)
+      helm_traffic coupon
+      echo "시나리오 ② 트래픽: 평시 + 주문 절반 쿠폰 사용"
       ;;
     inject)
       helm_traffic spike --set=featureFlags.trendingWidget=true

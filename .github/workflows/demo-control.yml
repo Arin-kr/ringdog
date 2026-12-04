@@ -13,10 +13,10 @@ on:
         required: true
         type: string
       action:
-        description: "inject / mitigate / fix-index / reset (시연) · seed / start / spike / stop (준비·점검용)"
+        description: "inject / mitigate / fix-index / reset (시연) · seed / start / spike / stop (준비·점검용) · coupon (② 쿠폰 50% 평시 트래픽)"
         required: true
         type: choice
-        options: ["inject", "mitigate", "fix-index", "reset", "seed", "start", "spike", "stop"]
+        options: ["inject", "mitigate", "fix-index", "reset", "seed", "start", "spike", "coupon", "stop"]
       target:
         description: "mitigate 대상: widget(1차) / session(2차)"
         required: false

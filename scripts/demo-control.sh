@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # 시나리오 ① 시연 조작: GitHub Actions의 demo-control.yml을 내 환경(env_id)에 대해 실행하고 끝까지 지켜본다.
 # 사용 (WSL): bash scripts/demo-control.sh <env_id> <action> [target]
-#   action: inject | mitigate | fix-index | reset | seed | start | spike | stop
+#   action: inject | mitigate | fix-index | reset | seed | start | spike | coupon | stop
 #   target: widget | session (mitigate에서만, 생략하면 widget)
 set -euo pipefail
 # shellcheck source=scripts/lib-demo-env.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib-demo-env.sh"
 
-ACTIONS="inject mitigate fix-index reset seed start spike stop"
+ACTIONS="inject mitigate fix-index reset seed start spike coupon stop"
 
 usage() {
   echo "사용: bash scripts/demo-control.sh <env_id> <action> [target]" >&2
