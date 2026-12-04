@@ -96,6 +96,7 @@ bash scripts/datadog-workflows.sh delete                                       #
 ```
 
 - `apply`는 몇 번을 실행해도 같은 결과입니다. 같은 이름의 Workflow가 있으면 갱신하고, 모니터 호출 줄은 항상 1줄로 맞춥니다.
+- 시나리오 ② 예비 롤백(`rollback-backend-api.json`)도 같은 도구로 반영되지만 **모니터에 연결하지 않습니다**(`WORKFLOWS`의 `monitor: None`, 출력 "모니터 연결 없음(수동 실행)"). 화면에서 `env_name=demo-<id>`로 직접 실행합니다.
 - 같은 이름의 Workflow나 모니터가 2개 이상이면 아무것도 바꾸지 않고 멈춥니다. 화면에서 정리한 뒤 다시 실행합니다.
 - **허용 환경을 바꿀 때:** `WORKFLOW_ENVS`를 고치고 `apply`를 다시 실행합니다(모니터 줄과 Workflow 허용 목록이 함께 바뀜).
 - **모니터를 repo JSON(`datadog/monitors`)으로 다시 import했을 때:** repo JSON에는 호출 줄이 없으므로 `apply`를 다시 실행해 붙입니다.

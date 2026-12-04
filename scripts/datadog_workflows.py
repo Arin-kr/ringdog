@@ -19,6 +19,8 @@ WORKFLOWS = [
      "monitor": "[RingDog demo {{env.name}}] 인기상품 API 지연 지속"},
     {"file": "mitigate-session.json", "handle": "ringdog-mitigate-session",
      "monitor": "[RingDog demo {{env.name}}] DB 블로킹 세션 지속"},
+    # 시나리오 ② 예비 롤백: 모니터에 연결하지 않는다(monitor None) — Bits 승인 요청과 겹치지 않게, 화면/API 수동 실행만
+    {"file": "rollback-backend-api.json", "handle": "ringdog-rollback-backend-api", "monitor": None},
 ]
 
 ENV_ID_RE = re.compile(r"^[a-z][a-z0-9]{1,11}$")
@@ -224,7 +226,7 @@ def apply(c, values, defs_dir):
     envs, rendered = _rendered(values, defs_dir)
     existing = _existing_ids(c, [r["name"] for _, r in rendered])
     # 읽기(중복 검사)를 모두 끝낸 뒤에 쓴다: 모니터가 중복이면 Workflow도 바꾸지 않는다
-    monitors = [(wf, find_monitor(c, wf["monitor"])) for wf, _ in rendered]
+    monitors = [(wf, find_monitor(c, wf["monitor"])) for wf, _ in rendered if wf["monitor"]]
     lines = []
     for _, attrs in rendered:
         wid = existing.get(attrs["name"])
@@ -235,6 +237,9 @@ def apply(c, values, defs_dir):
         else:
             res = c.request("POST", "/api/v2/workflows", {"data": {"type": "workflows", "attributes": attrs}})
             lines.append("Workflow 생성: %s (%s)" % (attrs["name"], (res.get("data") or {}).get("id")))
+    for wf, attrs in rendered:
+        if not wf["monitor"]:
+            lines.append("모니터 연결 없음(수동 실행): %s" % attrs["name"])
     for wf, m in monitors:
         msg = upsert_trigger_line(m.get("message", ""), build_trigger_line(wf["handle"], envs))
         c.request("PUT", "/api/v1/monitor/%s" % m["id"], {"message": msg})
@@ -247,6 +252,8 @@ def delete(c, values, defs_dir):
     _, rendered = _rendered(values, defs_dir)
     lines = []
     for wf, _ in rendered:
+        if not wf["monitor"]:
+            continue
         m = find_monitor(c, wf["monitor"])
         msg = m.get("message", "")
         if msg != remove_trigger_lines(msg):

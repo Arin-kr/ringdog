@@ -184,6 +184,63 @@ class DefinitionTest(unittest.TestCase):
         self.assertEqual(before["range"], "20m")
         self.assertIn("약 10분 전 값", steps["Summarize_before_widget"]["parameters"][0]["value"])
 
+    def test_rollback_definition_has_no_monitor_trigger(self):
+        # 설계(2026-12-04): 예비 롤백은 모니터에 연결하지 않는다 — Bits 승인 요청과 겹치지 않게. 화면/API 수동 실행만.
+        defn, _ = load("rollback-backend-api.json")
+        triggers = defn["spec"]["triggers"]
+        self.assertFalse(any("monitorTrigger" in t for t in triggers))
+        self.assertTrue(any("apiTrigger" in t for t in triggers))
+        wf = [w for w in dw.WORKFLOWS if w["file"] == "rollback-backend-api.json"][0]
+        self.assertIsNone(wf["monitor"])
+
+    def test_rollback_flow(self):
+        defn, _ = load("rollback-backend-api.json")
+        steps = {s["name"]: s for s in defn["spec"]["steps"]}
+        nxt = lambda n, b="main": [e["nextStepName"] for e in steps[n]["outboundEdges"] if e["branchName"] == b]
+        self.assertEqual(nxt("Resolve_env"), ["Check_env"])
+        self.assertEqual(nxt("Check_env", "true"), ["Query_before_rollback"])
+        self.assertEqual(nxt("Check_env", "false"), ["Notify_not_allowed"])
+        self.assertEqual([h["fallbackStepName"] for h in steps["Query_before_rollback"]["errorHandlers"]],
+                         ["Summarize_before_rollback"])
+        self.assertEqual(steps["Summarize_before_rollback"].get("readinessGate"), {"thresholdType": "ANY"})
+        self.assertEqual(nxt("Summarize_before_rollback"), ["Approve_rollback"])
+        prompt = {p["name"]: p["value"] for p in steps["Approve_rollback"]["parameters"]}["promptText"]
+        self.assertIn("현재 checkout 에러율", prompt)
+        self.assertIn("{{ Steps.Summarize_before_rollback.data.error_rate }}", prompt)
+        self.assertIn("1.0.0으로 롤백할까요", prompt)
+        self.assertEqual(nxt("Approve_rollback", "approve"), ["Trigger_rollback"])
+        trig = steps["Trigger_rollback"]
+        params = {p["name"]: p["value"] for p in trig["parameters"]}
+        self.assertEqual(params["workflowId"], "demo-deploy.yml")
+        self.assertEqual(params["ref"], "main")
+        self.assertEqual(params["inputs"], {"env_id": "{{ Steps.Resolve_env.data.env_id }}", "version": "1.0.0"})
+        self.assertNotIn("connectionLabel", trig)
+        self.assertEqual(nxt("Trigger_rollback"), ["Wait_after_rollback"])
+        wait = {p["name"]: p["value"] for p in steps["Wait_after_rollback"]["parameters"]}
+        self.assertEqual(wait["durationSeconds"], 180)
+        self.assertEqual(nxt("Wait_after_rollback"), ["Query_after_rollback"])
+        self.assertEqual([h["fallbackStepName"] for h in steps["Query_after_rollback"]["errorHandlers"]],
+                         ["Summarize_after_rollback"])
+        self.assertEqual(steps["Summarize_after_rollback"].get("readinessGate"), {"thresholdType": "ANY"})
+        self.assertEqual(nxt("Summarize_after_rollback"), ["Report_rollback"])
+        report = {p["name"]: p["value"] for p in steps["Report_rollback"]["parameters"]}["text"]
+        self.assertIn("https://app.datadoghq.com/bits-ai/investigations", report)
+        self.assertIn("{{ Steps.Summarize_after_rollback.data.error_rate }}", report)
+        # 에러율은 조회 구간 전체의 에러 합 / 요청 합 (마지막 점 하나가 아니라)
+        for name in ("Summarize_before_rollback", "Summarize_after_rollback"):
+            script = steps[name]["parameters"][0]["value"]
+            self.assertIn("sumValues(res, 0)", script, name)
+            self.assertIn("sumValues(res, 1)", script, name)
+
+    def test_rollback_queries_use_monitor_metric(self):
+        # 예비 롤백이 보여 주는 에러율은 checkout 에러율 모니터와 같은 메트릭·resource여야 한다
+        with open(os.path.join(ROOT, "datadog", "monitors", "checkout-error-rate.json"), encoding="utf-8") as f:
+            mon = json.load(f)["query"]
+        defn, raw = load("rollback-backend-api.json")
+        for metric in re.findall(r"trace\.[a-z_.]+", mon):
+            self.assertIn(metric, raw)
+        self.assertIn("resource_name:post_/api/orders/checkout", raw)
+
     def test_final_reports_link_bits_ai_investigations(self):
         # 사용자 요청(2026-12-04): 마지막 보고에 Bits AI 자동 조사 링크 (시연 뒤 보여 주기)
         url = "https://app.datadoghq.com/bits-ai/investigations"
@@ -292,6 +349,7 @@ class DefinitionTest(unittest.TestCase):
         expected = {
             "mitigate-widget.json": ("ringdog 인기상품 장애 대응", "ringdog-mitigate-widget"),
             "mitigate-session.json": ("ringdog 배치 세션 종료", "ringdog-mitigate-session"),
+            "rollback-backend-api.json": ("ringdog backend-api 롤백 (예비)", "ringdog-rollback-backend-api"),
         }
         for wf in dw.WORKFLOWS:
             with self.subTest(file=wf["file"]):
@@ -395,7 +453,7 @@ class ApplyTest(unittest.TestCase):
     def test_apply_creates_then_links_monitors(self):
         t = FakeTransport()
         dw.apply(client(t), VALUES, DEFS_DIR)
-        self.assertEqual(len(t.of("POST")), 2)
+        self.assertEqual(len(t.of("POST")), 3)
         self.assertEqual(t.of("POST")[0][3]["data"]["type"], "workflows")
         self.assertEqual(t.of("POST")[0][3]["data"]["attributes"]["name"], "ringdog 인기상품 장애 대응")
         puts = t.of("PUT")
@@ -413,7 +471,7 @@ class ApplyTest(unittest.TestCase):
         patches = t.of("PATCH")
         self.assertEqual([p[1] for p in patches], ["/api/v2/workflows/wf-1"])
         self.assertEqual(patches[0][3]["data"]["id"], "wf-1")
-        self.assertEqual(len(t.of("POST")), 1)  # 세션 Workflow만 새로 생성
+        self.assertEqual(len(t.of("POST")), 2)  # 세션·예비 롤백 Workflow만 새로 생성
 
     def test_apply_aborts_on_duplicate_workflow(self):
         same = {"attributes": {"name": "ringdog 배치 세션 종료"}}
@@ -463,6 +521,23 @@ class ApplyTest(unittest.TestCase):
         self.assertEqual([d[1] for d in t.of("DELETE")], ["/api/v2/workflows/wf-1"])
         order = [c[0] for c in t.calls]
         self.assertLess(order.index("PUT"), order.index("DELETE"))
+
+    def test_apply_skips_monitor_for_unlinked_workflow(self):
+        t = FakeTransport()
+        lines = dw.apply(client(t), VALUES, DEFS_DIR)
+        names = [c[3]["data"]["attributes"]["name"] for c in t.of("POST")]
+        self.assertIn("ringdog backend-api 롤백 (예비)", names)
+        mon_gets = [c[1] for c in t.of("GET") if c[1].startswith("/api/v1/monitor")]
+        self.assertEqual(len(mon_gets), 2)  # 위젯·세션 모니터만 조회
+        self.assertEqual([p[1] for p in t.of("PUT")], ["/api/v1/monitor/1", "/api/v1/monitor/2"])
+        self.assertIn("모니터 연결 없음(수동 실행): ringdog backend-api 롤백 (예비)", lines)
+
+    def test_delete_skips_monitor_for_unlinked_workflow(self):
+        t = FakeTransport(workflows=[{"id": "wf-9", "attributes": {"name": "ringdog backend-api 롤백 (예비)"}}])
+        dw.delete(client(t), VALUES, DEFS_DIR)
+        mon_gets = [c[1] for c in t.of("GET") if c[1].startswith("/api/v1/monitor")]
+        self.assertEqual(len(mon_gets), 2)
+        self.assertEqual([d[1] for d in t.of("DELETE")], ["/api/v2/workflows/wf-9"])
 
     def test_request_headers(self):
         t = FakeTransport()

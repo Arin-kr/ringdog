@@ -1,0 +1,397 @@
+{
+  "name": "ringdog backend-api 롤백 (예비)",
+  "description": "시나리오 ② 예비 롤백: Bits가 롤백을 제안하지 않을 때 화면에서 env_name=demo-<id>로 수동 실행. 승인 → GitHub demo-deploy version=1.0.0 → 3분 뒤 에러율 보고. 모니터에 연결하지 않음(Bits 승인 요청과 겹치지 않게). repo 정의 파일에서 scripts/datadog-workflows.sh apply로 반영. 화면에서 고치지 말 것.",
+  "published": true,
+  "spec": {
+    "handle": "ringdog-rollback-backend-api",
+    "inputSchema": {
+      "parameters": [
+        {
+          "name": "env_name",
+          "type": "STRING"
+        }
+      ]
+    },
+    "triggers": [
+      {
+        "apiTrigger": {},
+        "startStepNames": [
+          "Resolve_env"
+        ]
+      }
+    ],
+    "steps": [
+      {
+        "name": "Resolve_env",
+        "actionId": "com.datadoghq.datatransformation.func",
+        "parameters": [
+          {
+            "name": "script",
+            "value": "const raw = String($.Trigger.env_name || '');\nconst allowed = '<WORKFLOW_ENVS>'.split(',');\nconst id = raw.startsWith('demo-') ? raw.slice(5) : '';\nlet reason = '';\nif (!/^[a-z][a-z0-9]{1,11}$/.test(id) || id === 'demo') reason = 'env_name 형식이 demo-<env_id>가 아님';\nelse if (!allowed.includes(id)) reason = '허용 목록(WORKFLOW_ENVS)에 없는 환경';\n// 쿼리는 여기서 완성한다: 태그 중괄호 안에 Workflow 템플릿을 넣으면 치환되지 않는다\n// 에러율 = checkout 에러율 모니터(datadog/monitors/checkout-error-rate.json)와 같은 메트릭·resource\nconst scope = '{env:demo-' + id + ',service:ringdog-backend-api,resource_name:post_/api/orders/checkout}';\nreturn { env_id: id, env_name: raw, allowed: reason === '' ? 'yes' : 'no', reason: reason,\n  q_errors: 'sum:trace.express.request.errors' + scope + '.as_count()',\n  q_hits: 'sum:trace.express.request.hits' + scope + '.as_count()',\n  q_checkout_p95: 'p95:trace.express.request' + scope };"
+          }
+        ],
+        "outboundEdges": [
+          {
+            "branchName": "main",
+            "nextStepName": "Check_env"
+          }
+        ]
+      },
+      {
+        "name": "Check_env",
+        "actionId": "com.datadoghq.core.if",
+        "parameters": [
+          {
+            "name": "joinOperator",
+            "value": "and"
+          },
+          {
+            "name": "conditions",
+            "value": [
+              {
+                "comparisonOperator": "eq",
+                "leftValue": "{{ Steps.Resolve_env.data.allowed }}",
+                "rightValue": "yes"
+              }
+            ]
+          }
+        ],
+        "outboundEdges": [
+          {
+            "branchName": "true",
+            "nextStepName": "Query_before_rollback"
+          },
+          {
+            "branchName": "false",
+            "nextStepName": "Notify_not_allowed"
+          }
+        ]
+      },
+      {
+        "name": "Notify_not_allowed",
+        "actionId": "com.datadoghq.slack.send_simple_message",
+        "parameters": [
+          {
+            "name": "teamId",
+            "value": "<SLACK_TEAM_ID>"
+          },
+          {
+            "name": "channel",
+            "value": "<SLACK_CHANNEL>"
+          },
+          {
+            "name": "text",
+            "value": "롤백 대상 아님: `{{ Steps.Resolve_env.data.env_name }}` ({{ Steps.Resolve_env.data.reason }}). 롤백을 실행하지 않았습니다."
+          }
+        ]
+      },
+      {
+        "name": "Notify_manual",
+        "actionId": "com.datadoghq.slack.send_simple_message",
+        "parameters": [
+          {
+            "name": "teamId",
+            "value": "<SLACK_TEAM_ID>"
+          },
+          {
+            "name": "channel",
+            "value": "<SLACK_CHANNEL>"
+          },
+          {
+            "name": "text",
+            "value": "[{{ Steps.Resolve_env.data.env_name }}] 롤백이 승인되지 않았거나 승인 대기 시간이 지났습니다. 필요하면 `bash scripts/demo-deploy.sh {{ Steps.Resolve_env.data.env_id }} 1.0.0`으로 직접 롤백하세요."
+          }
+        ],
+        "readinessGate": {
+          "thresholdType": "ANY"
+        }
+      },
+      {
+        "name": "Notify_dispatch_failed",
+        "actionId": "com.datadoghq.slack.send_simple_message",
+        "parameters": [
+          {
+            "name": "teamId",
+            "value": "<SLACK_TEAM_ID>"
+          },
+          {
+            "name": "channel",
+            "value": "<SLACK_CHANNEL>"
+          },
+          {
+            "name": "text",
+            "value": "[{{ Steps.Resolve_env.data.env_name }}] demo-deploy 실행 요청에 실패했습니다. GitHub Actions 화면을 확인하세요: https://github.com/<GITHUB_REPO>/actions/workflows/demo-deploy.yml"
+          }
+        ]
+      },
+      {
+        "name": "Query_before_rollback",
+        "actionId": "com.datadoghq.dd.metrics.queryTimeseriesData",
+        "parameters": [
+          {
+            "name": "range",
+            "value": "5m"
+          },
+          {
+            "name": "queries",
+            "value": [
+              {
+                "data_source": "metrics",
+                "name": "errors",
+                "query": "{{ Steps.Resolve_env.data.q_errors }}"
+              },
+              {
+                "data_source": "metrics",
+                "name": "hits",
+                "query": "{{ Steps.Resolve_env.data.q_hits }}"
+              },
+              {
+                "data_source": "metrics",
+                "name": "p95",
+                "query": "{{ Steps.Resolve_env.data.q_checkout_p95 }}"
+              }
+            ]
+          }
+        ],
+        "outboundEdges": [
+          {
+            "branchName": "main",
+            "nextStepName": "Summarize_before_rollback"
+          }
+        ],
+        "errorHandlers": [
+          {
+            "fallbackStepName": "Summarize_before_rollback",
+            "retryStrategy": {
+              "kind": "RETRY_STRATEGY_LINEAR",
+              "linear": {
+                "interval": "1s",
+                "maxRetries": 0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "name": "Summarize_before_rollback",
+        "actionId": "com.datadoghq.datatransformation.func",
+        "parameters": [
+          {
+            "name": "script",
+            "value": "function lastValue(res, qi) {\n  const attrs = (res && res.data && res.data.attributes) || (res && res.attributes) || res || {};\n  const series = attrs.series || [];\n  const values = attrs.values || [];\n  for (let i = 0; i < series.length; i++) {\n    const s = series[i] || {};\n    if ((s.query_index === undefined ? i : s.query_index) !== qi) continue;\n    const vs = values[i] || [];\n    for (let j = vs.length - 1; j >= 0; j--) if (vs[j] !== null && vs[j] !== undefined) return Number(vs[j]);\n  }\n  return null;\n}\nconst fmtSec = (v) => v === null ? '데이터 없음' : (v < 1 ? Math.round(v * 1000) + 'ms' : v.toFixed(2) + '초');\nconst fmtPct = (v) => v === null ? '데이터 없음(요청 없음)' : v.toFixed(1) + '%';\nconst res = $.Steps.Query_before_rollback;\nfunction sumValues(res, qi) {\n  const attrs = (res && res.data && res.data.attributes) || (res && res.attributes) || res || {};\n  const series = attrs.series || [];\n  const values = attrs.values || [];\n  let sum = null;\n  for (let i = 0; i < series.length; i++) {\n    const s = series[i] || {};\n    if ((s.query_index === undefined ? i : s.query_index) !== qi) continue;\n    for (const v of values[i] || []) if (v !== null && v !== undefined) sum = (sum || 0) + Number(v);\n  }\n  return sum;\n}\nconst errs = sumValues(res, 0), hits = sumValues(res, 1), p95 = lastValue(res, 2);\nconst rate = errs === null || hits === null || hits === 0 ? null : 100 * errs / hits;\nreturn { error_rate: fmtPct(rate), p95: fmtSec(p95) };"
+          }
+        ],
+        "outboundEdges": [
+          {
+            "branchName": "main",
+            "nextStepName": "Approve_rollback"
+          }
+        ],
+        "readinessGate": {
+          "thresholdType": "ANY"
+        }
+      },
+      {
+        "name": "Approve_rollback",
+        "actionId": "com.datadoghq.slack.send_interactive_message",
+        "parameters": [
+          {
+            "name": "teamId",
+            "value": "<SLACK_TEAM_ID>"
+          },
+          {
+            "name": "channel",
+            "value": "<SLACK_CHANNEL>"
+          },
+          {
+            "name": "promptText",
+            "value": "[{{ Steps.Resolve_env.data.env_name }}] (예비 롤백) 현재 checkout 에러율 {{ Steps.Summarize_before_rollback.data.error_rate }}(최근 5분), checkout p95 {{ Steps.Summarize_before_rollback.data.p95 }}. backend-api를 1.0.0으로 롤백할까요? GitHub Actions demo-deploy가 backend-api만 1.0.0 이미지로 교체합니다."
+          },
+          {
+            "name": "actionChoices",
+            "value": [
+              {
+                "displayName": "1.0.0으로 롤백",
+                "outboundBranch": "approve"
+              },
+              {
+                "displayName": "무시",
+                "outboundBranch": "ignore"
+              }
+            ]
+          },
+          {
+            "name": "timeoutHours",
+            "value": 0.5
+          }
+        ],
+        "outboundEdges": [
+          {
+            "branchName": "approve",
+            "nextStepName": "Trigger_rollback"
+          },
+          {
+            "branchName": "ignore",
+            "nextStepName": "Notify_manual"
+          }
+        ],
+        "errorHandlers": [
+          {
+            "fallbackStepName": "Notify_manual",
+            "retryStrategy": {
+              "kind": "RETRY_STRATEGY_LINEAR",
+              "linear": {
+                "interval": "1s",
+                "maxRetries": 0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "name": "Trigger_rollback",
+        "actionId": "com.datadoghq.github.actions.triggerWorkflowRun",
+        "parameters": [
+          {
+            "name": "repository",
+            "value": "<GITHUB_REPO>"
+          },
+          {
+            "name": "workflowId",
+            "value": "demo-deploy.yml"
+          },
+          {
+            "name": "ref",
+            "value": "main"
+          },
+          {
+            "name": "inputs",
+            "value": {
+              "env_id": "{{ Steps.Resolve_env.data.env_id }}",
+              "version": "1.0.0"
+            }
+          }
+        ],
+        "outboundEdges": [
+          {
+            "branchName": "main",
+            "nextStepName": "Wait_after_rollback"
+          }
+        ],
+        "errorHandlers": [
+          {
+            "fallbackStepName": "Notify_dispatch_failed",
+            "retryStrategy": {
+              "kind": "RETRY_STRATEGY_LINEAR",
+              "linear": {
+                "interval": "1s",
+                "maxRetries": 0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "name": "Wait_after_rollback",
+        "actionId": "com.datadoghq.core.sleep",
+        "parameters": [
+          {
+            "name": "durationSeconds",
+            "value": 180
+          }
+        ],
+        "outboundEdges": [
+          {
+            "branchName": "main",
+            "nextStepName": "Query_after_rollback"
+          }
+        ]
+      },
+      {
+        "name": "Query_after_rollback",
+        "actionId": "com.datadoghq.dd.metrics.queryTimeseriesData",
+        "parameters": [
+          {
+            "name": "range",
+            "value": "2m"
+          },
+          {
+            "name": "queries",
+            "value": [
+              {
+                "data_source": "metrics",
+                "name": "errors",
+                "query": "{{ Steps.Resolve_env.data.q_errors }}"
+              },
+              {
+                "data_source": "metrics",
+                "name": "hits",
+                "query": "{{ Steps.Resolve_env.data.q_hits }}"
+              },
+              {
+                "data_source": "metrics",
+                "name": "p95",
+                "query": "{{ Steps.Resolve_env.data.q_checkout_p95 }}"
+              }
+            ]
+          }
+        ],
+        "outboundEdges": [
+          {
+            "branchName": "main",
+            "nextStepName": "Summarize_after_rollback"
+          }
+        ],
+        "errorHandlers": [
+          {
+            "fallbackStepName": "Summarize_after_rollback",
+            "retryStrategy": {
+              "kind": "RETRY_STRATEGY_LINEAR",
+              "linear": {
+                "interval": "1s",
+                "maxRetries": 0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "name": "Summarize_after_rollback",
+        "actionId": "com.datadoghq.datatransformation.func",
+        "parameters": [
+          {
+            "name": "script",
+            "value": "function lastValue(res, qi) {\n  const attrs = (res && res.data && res.data.attributes) || (res && res.attributes) || res || {};\n  const series = attrs.series || [];\n  const values = attrs.values || [];\n  for (let i = 0; i < series.length; i++) {\n    const s = series[i] || {};\n    if ((s.query_index === undefined ? i : s.query_index) !== qi) continue;\n    const vs = values[i] || [];\n    for (let j = vs.length - 1; j >= 0; j--) if (vs[j] !== null && vs[j] !== undefined) return Number(vs[j]);\n  }\n  return null;\n}\nconst fmtSec = (v) => v === null ? '데이터 없음' : (v < 1 ? Math.round(v * 1000) + 'ms' : v.toFixed(2) + '초');\nconst fmtPct = (v) => v === null ? '데이터 없음(요청 없음)' : v.toFixed(1) + '%';\nconst res = $.Steps.Query_after_rollback;\nfunction sumValues(res, qi) {\n  const attrs = (res && res.data && res.data.attributes) || (res && res.attributes) || res || {};\n  const series = attrs.series || [];\n  const values = attrs.values || [];\n  let sum = null;\n  for (let i = 0; i < series.length; i++) {\n    const s = series[i] || {};\n    if ((s.query_index === undefined ? i : s.query_index) !== qi) continue;\n    for (const v of values[i] || []) if (v !== null && v !== undefined) sum = (sum || 0) + Number(v);\n  }\n  return sum;\n}\nconst errs = sumValues(res, 0), hits = sumValues(res, 1), p95 = lastValue(res, 2);\nconst rate = errs === null || hits === null || hits === 0 ? null : 100 * errs / hits;\nconst recovered = rate !== null && rate < 5;\nreturn { error_rate: fmtPct(rate), p95: fmtSec(p95),\n  hint: recovered ? '' : '\\n에러율이 아직 5% 아래로 내려오지 않았습니다. Actions 실행 상태 확인: https://github.com/<GITHUB_REPO>/actions/workflows/demo-deploy.yml' };"
+          }
+        ],
+        "outboundEdges": [
+          {
+            "branchName": "main",
+            "nextStepName": "Report_rollback"
+          }
+        ],
+        "readinessGate": {
+          "thresholdType": "ANY"
+        }
+      },
+      {
+        "name": "Report_rollback",
+        "actionId": "com.datadoghq.slack.send_simple_message",
+        "parameters": [
+          {
+            "name": "teamId",
+            "value": "<SLACK_TEAM_ID>"
+          },
+          {
+            "name": "channel",
+            "value": "<SLACK_CHANNEL>"
+          },
+          {
+            "name": "text",
+            "value": "[{{ Steps.Resolve_env.data.env_name }}] backend-api 1.0.0 롤백 실행 요청 후 3분 지표(최근 2분): checkout 에러율 {{ Steps.Summarize_after_rollback.data.error_rate }}, checkout p95 {{ Steps.Summarize_after_rollback.data.p95 }}.{{ Steps.Summarize_after_rollback.data.hint }}\nDatadog Bits AI 자동 조사 결과: https://app.datadoghq.com/bits-ai/investigations"
+          }
+        ]
+      }
+    ]
+  }
+}
