@@ -24,7 +24,9 @@ for (const f of monitors) {
   if (!text.includes('{{env.name}}')) bad(`${f} name/message 에 {{env.name}} 없음`);
   if (m.type === 'composite') continue;
   if (!m.query.includes('env:demo-*')) bad(`${f} query 에 env:demo-* 없음`);
-  if (!(m.type === "rum alert" ? m.query.includes(".by(\"env\")") : m.query.includes("by {env}"))) bad(`${f} query 에 env group-by 없음`);
+  // rum alert·event-v2 alert(Watchdog 이벤트)는 .by("env") 형식, 메트릭 모니터는 by {env}
+  const byEnv = (m.type === "rum alert" || m.type === "event-v2 alert") ? m.query.includes(".by(\"env\")") : m.query.includes("by {env}");
+  if (!byEnv) bad(`${f} query 에 env group-by 없음`);
 }
 
 // (a)(b) 대시보드: 모든 metrics 쿼리가 템플릿 변수를 쓰고, 선언한 변수는 모두 어떤 쿼리에서 쓰인다

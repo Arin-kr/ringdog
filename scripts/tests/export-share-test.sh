@@ -27,6 +27,10 @@ for p in scripts/demo-up.sh infra/terraform/team/github.tf docs/demo/01-flash-sa
 done
 check "없음: 내보내기 도구" test ! -e "$OUT/scripts/export-share.sh" -a ! -e "$OUT/scripts/share-manifest.txt" -a ! -e "$OUT/scripts/tests/export-share-test.sh"
 check "없음: 자동 대처 Workflow 도구" test ! -e "$OUT/datadog/workflows" -a ! -e "$OUT/scripts/datadog-workflows.sh" -a ! -e "$OUT/scripts/datadog_workflows.py" -a ! -e "$OUT/scripts/tests/datadog-workflows-test.sh" -a ! -e "$OUT/scripts/tests/test_datadog_workflows.py"
+for p in .github/workflows/demo-deploy.yml .github/workflows/demo-build.yml deploy/demo/demo-deploy.sh deploy/demo/tests/demo-deploy-test.sh scripts/demo-deploy.sh datadog/monitors/checkout-error-rate.json datadog/monitors/watchdog-backend-api.json datadog/dashboards/demo-bad-deploy.json; do
+  check "없음(시나리오 ② 전용): $p" test ! -e "$OUT/$p"
+done
+check "있음(공통): bits-actions-values.yaml" test -f "$OUT/deploy/helm/datadog-agent/bits-actions-values.yaml"
 check "md에 제외 경로 링크 없음" test -z "$(grep -rEl --include='*.md' '\]\([^)]*(02-bad-deploy|datadog-workflow\.md|docs/design|(\.\./)+design/)[^)]*\)' "$OUT")"
 
 echo "== 민감값 검사 (픽스처 repo) =="

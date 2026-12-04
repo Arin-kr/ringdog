@@ -1,4 +1,4 @@
-# Datadog 정의 (시나리오 ①)
+# Datadog 정의 (시나리오 ①·②)
 
 Datadog에 만든 모니터·대시보드를 JSON으로 보관합니다. `id`·`creator`·`org_id`·타임스탬프는 지웠고, 환경마다 다른 값은 `<...>` 자리표시로 남겼습니다(public repo — Slack Workspace ID, 채널 ID, org ID는 넣지 않습니다).
 
@@ -10,6 +10,9 @@ Datadog에 만든 모니터·대시보드를 JSON으로 보관합니다. `id`·`
 | `monitors/trending-p95.json` | `[RingDog demo {{env.name}}] 인기상품 API 지연 지속` | 원인 ① 트리거 (자동 대처 연결은 선택, 개발 repo) |
 | `monitors/db-blocking-sessions.json` | `[RingDog demo {{env.name}}] DB 블로킹 세션 지속` | 원인 ② 트리거 (자동 대처 연결은 선택, 개발 repo) |
 | `dashboards/demo-flash-sale-db.json` | `[RingDog demo] 01 타임세일 DB 병목` | 시연 대시보드 |
+| `monitors/checkout-error-rate.json` | `[RingDog demo {{env.name}}] checkout 에러율 > 5%` | 시나리오 ② 트리거. 태그 `scenario:02-bad-deploy` → Bits Autonomous Ops scope가 조사·롤백 제안 (개발 repo 전용) |
+| `monitors/watchdog-backend-api.json` | `[RingDog demo {{env.name}}] Watchdog backend-api 이상` | 시나리오 ② 보조(Faulty Deployment). 태그 `scenario:02-bad-deploy-aux`라 Bits scope 대상 아님 (개발 repo 전용) |
+| `dashboards/demo-bad-deploy.json` | `[RingDog demo] 02 배포 후 결제 에러` | 시나리오 ② 대시보드: 버전별 요청·checkout 에러율·p95·RUM 에러 + 배포 이벤트 (개발 repo 전용) |
 | `dashboards/rum-visitors.json` | `[RingDog demo] RUM 대고객 서비스 방문자` | RUM 방문자 수 카운팅(UV·방문·PV, k6 봇 제외). 카운팅 기준은 대시보드 맨 아래 노트 |
 
 ## 다시 만들기
