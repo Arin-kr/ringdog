@@ -74,6 +74,31 @@ def check_definition(defn, raw_text):
     return problems
 
 
+TRIGGER_LINE_PREFIX = '{{#is_alert}}{{#is_exact_match "env.name" '
+TRIGGER_LINE_MARK = "@workflow-ringdog-mitigate-"
+
+
+def build_trigger_line(handle, env_ids):
+    """허용 환경의 Alert일 때만 Workflow를 부르는 모니터 메시지 한 줄."""
+    envs = " ".join('"demo-%s"' % i for i in env_ids)
+    return (TRIGGER_LINE_PREFIX + envs + "}}@workflow-" + handle
+            + '(env_name="{{env.name}}"){{/is_exact_match}}{{/is_alert}}')
+
+
+def is_trigger_line(line):
+    return line.startswith(TRIGGER_LINE_PREFIX) and TRIGGER_LINE_MARK in line
+
+
+def remove_trigger_lines(message):
+    kept = [ln for ln in message.split("\n") if not is_trigger_line(ln)]
+    return "\n".join(kept).rstrip("\n")
+
+
+def upsert_trigger_line(message, line):
+    body = remove_trigger_lines(message)
+    return (body + "\n" + line) if body else line
+
+
 def render(defn, values):
     """<NAME> 자리표시를 values로 치환한 사본. 남은 자리표시가 있으면 ValueError."""
     text = json.dumps(defn, ensure_ascii=False)

@@ -129,5 +129,46 @@ class DefinitionTest(unittest.TestCase):
                 self.assertEqual(defn["spec"]["triggers"][0]["startStepNames"], ["Resolve_env"])
 
 
+WIDGET_LINE = ('{{#is_alert}}{{#is_exact_match "env.name" "demo-arin" "demo-arin2"}}'
+               '@workflow-ringdog-mitigate-widget(env_name="{{env.name}}"){{/is_exact_match}}{{/is_alert}}')
+
+
+class TriggerLineTest(unittest.TestCase):
+    def test_build_line_exact(self):
+        self.assertEqual(dw.build_trigger_line("ringdog-mitigate-widget", ["arin", "arin2"]), WIDGET_LINE)
+
+    def test_is_trigger_line(self):
+        self.assertTrue(dw.is_trigger_line(WIDGET_LINE))
+        self.assertFalse(dw.is_trigger_line("@workflow-other"))
+        self.assertFalse(dw.is_trigger_line("본문"))
+
+    def test_upsert_appends(self):
+        self.assertEqual(dw.upsert_trigger_line("본문", WIDGET_LINE), "본문\n" + WIDGET_LINE)
+
+    def test_upsert_no_trailing_newline(self):
+        self.assertEqual(dw.upsert_trigger_line("본문\n\n", WIDGET_LINE), "본문\n" + WIDGET_LINE)
+
+    def test_upsert_replaces_old_line(self):
+        old = dw.build_trigger_line("ringdog-mitigate-widget", ["old"])
+        out = dw.upsert_trigger_line("줄1\n" + old + "\n줄2", WIDGET_LINE)
+        self.assertEqual(out, "줄1\n줄2\n" + WIDGET_LINE)
+
+    def test_upsert_is_idempotent(self):
+        once = dw.upsert_trigger_line("본문\n둘째 줄", WIDGET_LINE)
+        self.assertEqual(dw.upsert_trigger_line(once, WIDGET_LINE), once)
+        self.assertEqual(once.count("@workflow-ringdog-mitigate-"), 1)
+
+    def test_remove_restores_body(self):
+        m = "본문\n둘째 줄\n"
+        self.assertEqual(dw.remove_trigger_lines(dw.upsert_trigger_line(m, WIDGET_LINE)), m.rstrip("\n"))
+
+    def test_unrelated_workflow_mention_kept(self):
+        m = "본문\n@workflow-other(x=1)"
+        out = dw.upsert_trigger_line(m, WIDGET_LINE)
+        self.assertIn("@workflow-other(x=1)", out)
+        self.assertNotIn("@workflow-other", dw.remove_trigger_lines(out).replace("@workflow-other(x=1)", ""))
+        self.assertIn("@workflow-other(x=1)", dw.remove_trigger_lines(out))
+
+
 if __name__ == "__main__":
     unittest.main()
