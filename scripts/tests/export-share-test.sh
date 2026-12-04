@@ -26,6 +26,7 @@ for p in scripts/demo-up.sh infra/terraform/team/github.tf docs/demo/01-flash-sa
   check "있음: $p" test -f "$OUT/$p"
 done
 check "없음: 내보내기 도구" test ! -e "$OUT/scripts/export-share.sh" -a ! -e "$OUT/scripts/share-manifest.txt" -a ! -e "$OUT/scripts/tests/export-share-test.sh"
+check "없음: 자동 대처 Workflow 도구" test ! -e "$OUT/datadog/workflows" -a ! -e "$OUT/scripts/datadog-workflows.sh" -a ! -e "$OUT/scripts/datadog_workflows.py" -a ! -e "$OUT/scripts/tests/datadog-workflows-test.sh" -a ! -e "$OUT/scripts/tests/test_datadog_workflows.py"
 check "md에 제외 경로 링크 없음" test -z "$(grep -rEl --include='*.md' '\]\([^)]*(02-bad-deploy|datadog-workflow\.md|docs/design|(\.\./)+design/)[^)]*\)' "$OUT")"
 
 echo "== 민감값 검사 (픽스처 repo) =="

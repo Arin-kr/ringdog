@@ -47,3 +47,6 @@ apps/android-app/.cxx/
 
 # superpowers 작업 공간(시안·SDD 진행 기록)
 .superpowers/
+
+# Python 테스트 캐시
+__pycache__/

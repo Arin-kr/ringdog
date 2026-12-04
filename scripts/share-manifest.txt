@@ -34,6 +34,12 @@ README.md
 !scripts/export-share.sh
 !scripts/share-manifest.txt
 !scripts/tests/export-share-test.sh
+# 자동 대처 Workflow 정의·반영 도구 (개인 Slack·GitHub 연결 전제, 개발 repo 전용)
+!datadog/workflows/
+!scripts/datadog-workflows.sh
+!scripts/datadog_workflows.py
+!scripts/tests/datadog-workflows-test.sh
+!scripts/tests/test_datadog_workflows.py
 
 # --- 시나리오 ② 판단 기록 ---
 # grep -rln 'bad-deploy\|시나리오 ②' 결과:
