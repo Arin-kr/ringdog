@@ -30,9 +30,9 @@ source_ref() {
   esac
 }
 
-# check_image_args <v> → aws ecr batch-get-image 인자 (한 줄에 하나)
+# check_image_args <v> → aws ecr describe-images 인자 (한 줄에 하나)
 check_image_args() {
-  printf '%s\n' --repository-name "$ECR_REPO" --image-ids "imageTag=$1" --query 'length(images)' --output text
+  printf '%s\n' --repository-name "$ECR_REPO" --image-ids "imageTag=$1"
 }
 
 # build_decision <exists:0|1> <force:true|false> → build | skip
@@ -50,7 +50,7 @@ deploy_args() {
 event_payload() {
   local v="$1" env="$2" actor="$3"
   cat <<EOF
-{"title": "ringdog-backend-api ${v} 배포 (demo-deploy)", "text": "demo-deploy by ${actor} — ${env} backend-api version ${v}", "tags": ["project:ringdog", "env:${env}", "service:ringdog-backend-api", "version:${v}", "source:demo-deploy"], "alert_type": "info", "source_type_name": "github"}
+{"title": "ringdog-backend-api ${v} 배포 (demo-deploy)", "text": "demo-deploy by ${actor} — ${env} backend-api version ${v}", "tags": ["project:ringdog", "env:${env}", "service:ringdog-backend-api", "version:${v}", "deploy_tool:demo-deploy"], "alert_type": "info", "source_type_name": "github"}
 EOF
 }
 
@@ -70,19 +70,28 @@ revision_report() {
     grep . | parse_revisions
 }
 
-# image_exists <v> → 1 | 0
+# image_exists <v> → 1 | 0 (그 밖의 AWS 오류는 실패로 끝냄)
+# describe-images를 쓴다: batch-get-image는 buildx provenance로 OCI index가 된 태그를 못 찾는다.
 image_exists() {
   local -a args
   mapfile -t args < <(check_image_args "$1")
-  local n
-  n=$(aws ecr batch-get-image "${args[@]}" 2>/dev/null || echo 0)
-  [ "$n" = 1 ] && echo 1 || echo 0
+  local err
+  if err=$(aws ecr describe-images "${args[@]}" 2>&1 >/dev/null); then
+    echo 1
+  elif grep -q ImageNotFoundException <<<"$err"; then
+    echo 0
+  else
+    echo "::error::ECR 조회 실패: $err" >&2
+    return 1
+  fi
 }
 
 deploy_main() {
   local v="${1-}"
   valid_version "$v" || { echo "::error::version은 1.0.0 또는 1.1.0이어야 합니다: '$v'" >&2; exit 1; }
-  if [ "$(image_exists "$v")" != 1 ]; then
+  local exists
+  exists=$(image_exists "$v")
+  if [ "$exists" != 1 ]; then
     echo "::error::${ECR_REPO}:${v} 이미지가 ECR에 없습니다. demo-build를 먼저 실행하세요." >&2
     exit 1
   fi

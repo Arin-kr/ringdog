@@ -40,6 +40,7 @@ README.md
 !scripts/datadog_workflows.py
 !scripts/tests/datadog-workflows-test.sh
 !scripts/tests/test_datadog_workflows.py
+!scripts/tests/rollback-summarize-test.js
 # 시나리오 ② 전용 (배포 후 결제 에러 급증 — 개발 repo 전용)
 !.github/workflows/demo-deploy.yml
 !.github/workflows/demo-build.yml

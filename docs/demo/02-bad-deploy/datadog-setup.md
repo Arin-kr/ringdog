@@ -24,7 +24,7 @@
 
 `BITS_ACTIONS_ENABLED=true`이면 `cd.yml`이 Agent를 올릴 때 [`deploy/helm/datadog-agent/bits-actions-values.yaml`](../../../deploy/helm/datadog-agent/bits-actions-values.yaml)을 더합니다. Cluster Agent에 Kubernetes 액션이 켜지고, 클러스터마다 runner 하나가 API key만으로 등록됩니다(ownerless). 허용 액션은 `com.datadoghq.kubernetes.apps.rollbackDeployment` 하나입니다. 변수가 없으면 Agent는 시나리오 ①과 똑같이 동작합니다.
 
-변수를 나중에 켰다면 이미 떠 있는 환경은 `cd`를 다시 실행해야 적용됩니다(Actions → **cd** → Run workflow, `env_id`).
+변수를 나중에 켰다면 이미 떠 있는 환경은 `cd`를 다시 실행해야 적용됩니다(Actions → **cd** → Run workflow, `env_id`). `cd`는 backend-api 이미지를 커밋 sha로 되돌리므로, 그 뒤 `demo-deploy 1.0.0`을 다시 실행합니다.
 
 ## 2. runner 확인·정리
 
@@ -71,7 +71,7 @@ guardrail은 모든 데모 환경의 backend-api에 걸립니다. Approve 전에
 
 다른 사람 환경이면 승인하지 않습니다. 승인 뒤에는 Bits 조사 화면의 **Verify Resolution**으로 회복을 확인합니다(바로 누르면 "Not resolved yet"일 수 있음 → 모니터가 OK가 된 뒤 **Check Again**). 기록은 Bits AI → Settings → **Action History**에 남습니다.
 
-Bits 롤백은 Kubernetes의 "직전 revision"으로 돌아갑니다. 그래서 시연 직전에 `demo-deploy 1.0.0`을 실행해 두고, 그 뒤에는 backend-api를 재시작하지 않습니다(README 당일 체크리스트). 롤백 뒤 Helm 값은 여전히 1.1.0이므로 리셋 때 `demo-deploy 1.0.0`으로 맞춥니다.
+Bits 롤백은 Kubernetes의 "직전 revision"으로 돌아갑니다. 그래서 시연 직전에 `demo-deploy 1.0.0`을 실행해 두고, 그 뒤에는 `cd`를 다시 실행하지 않습니다(`cd`가 이미지를 커밋 sha로 되돌림, README 당일 체크리스트). `demo-deploy 1.1.0` 출력의 "직전"이 1.0.0인지 확인합니다. 롤백 뒤 Helm 값은 여전히 1.1.0이므로 리셋 때 `demo-deploy 1.0.0`으로 맞춥니다.
 
 ## 6. 예비 롤백 Workflow
 

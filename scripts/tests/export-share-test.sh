@@ -26,7 +26,7 @@ for p in scripts/demo-up.sh infra/terraform/team/github.tf docs/demo/01-flash-sa
   check "있음: $p" test -f "$OUT/$p"
 done
 check "없음: 내보내기 도구" test ! -e "$OUT/scripts/export-share.sh" -a ! -e "$OUT/scripts/share-manifest.txt" -a ! -e "$OUT/scripts/tests/export-share-test.sh"
-check "없음: 자동 대처 Workflow 도구" test ! -e "$OUT/datadog/workflows" -a ! -e "$OUT/scripts/datadog-workflows.sh" -a ! -e "$OUT/scripts/datadog_workflows.py" -a ! -e "$OUT/scripts/tests/datadog-workflows-test.sh" -a ! -e "$OUT/scripts/tests/test_datadog_workflows.py"
+check "없음: 자동 대처 Workflow 도구" test ! -e "$OUT/datadog/workflows" -a ! -e "$OUT/scripts/datadog-workflows.sh" -a ! -e "$OUT/scripts/datadog_workflows.py" -a ! -e "$OUT/scripts/tests/datadog-workflows-test.sh" -a ! -e "$OUT/scripts/tests/test_datadog_workflows.py" -a ! -e "$OUT/scripts/tests/rollback-summarize-test.js"
 for p in .github/workflows/demo-deploy.yml .github/workflows/demo-build.yml deploy/demo/demo-deploy.sh deploy/demo/tests/demo-deploy-test.sh scripts/demo-deploy.sh datadog/monitors/checkout-error-rate.json datadog/monitors/watchdog-backend-api.json datadog/dashboards/demo-bad-deploy.json; do
   check "없음(시나리오 ② 전용): $p" test ! -e "$OUT/$p"
 done

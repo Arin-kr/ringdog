@@ -32,7 +32,7 @@ backend-api **v1.1.0**("쿠폰 코드 대소문자 무시" 기능 추가)을 배
 | 시간 | 단계 | 시연자 행동 | 사용 제품 | 화면 / 멘트 포인트 |
 |---|---|---|---|---|
 | 0:00 | 평시 | 대시보드 `[RingDog demo] 02 배포 후 결제 에러`(env = 내 환경) | APM, RUM | v1.0.0 정상. "지금은 정상 운영 중입니다" |
-| 1:00 | 배포 | `bash scripts/demo-deploy.sh <id> 1.1.0` (또는 Actions → **demo-deploy**) | APM | 버전별 요청 그래프에 1.1.0 등장, 배포 이벤트. "쿠폰 기능 개선 버전을 배포합니다" |
+| 1:00 | 배포 | `bash scripts/demo-deploy.sh <id> 1.1.0` (또는 Actions → **demo-deploy**) | APM | 버전별 요청 그래프에 1.1.0 등장, 배포 이벤트. 스크립트 출력 "직전: …:1.0.0" 확인(아니면 시연 중단 → 체크리스트 4번부터). "쿠폰 기능 개선 버전을 배포합니다" |
 | 3:00 | 장애 발생 | 쇼핑몰에서 쿠폰 입력란을 **비우고** 주문 | RUM | 결제 실패 화면. "일부 고객이 결제에 실패합니다" |
 | 4:00 | 탐지 | Slack 알림 `checkout 에러율 > 5%` | Monitor | 사람에게 가는 알림. 동시에 Bits가 이 알림을 받아 조사 시작 |
 | 5:00 | Bits 조사 | Bits AI → Autonomous Ops / 조사 화면 | **Bits Investigation** | 가설 → 근거(배포 이벤트·Error Tracking·로그) → 결론 "v1.1.0 배포, 쿠폰 없는 주문만 실패". 결론은 매번 다를 수 있음 |
@@ -135,7 +135,7 @@ flowchart LR
 1. [ ] `bash scripts/demo-list.sh`로 내 환경 확인
 2. [ ] 시나리오 ①이 `reset` 상태인지(위젯 OFF, 배치 없음)
 3. [ ] `bash scripts/demo-control.sh <id> coupon` → APM 요청량·RUM 세션 수신 확인
-4. [ ] `bash scripts/demo-deploy.sh <id> 1.0.0` → 출력 "직전: …" 확인. **이 뒤로 backend-api 재시작 금지**(Bits 롤백이 직전 revision = 1.0.0으로 가야 함)
+4. [ ] `bash scripts/demo-deploy.sh <id> 1.0.0` → 출력 "현재: …:1.0.0" 확인. **이 뒤로 `cd` 재실행 금지**(`cd`는 backend-api 이미지를 커밋 sha로 되돌려, Bits 롤백이 1.0.0이 아닌 sha 이미지로 감. 다시 실행했다면 이 단계를 반복)
 5. [ ] 모니터 상태 OK, 열린 알람 없음
 6. [ ] Slack 채널, Datadog 탭(대시보드·APM·Error Tracking·Bits AI Autonomous Ops·RUM), Workflow 화면(예비), GitHub Actions, Claude Code 미리 열기
 7. [ ] 이전 데모의 fix PR / 브랜치 정리

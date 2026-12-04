@@ -1,6 +1,6 @@
 {
   "title": "[RingDog demo] 02 배포 후 결제 에러",
-  "description": "시나리오 ② — backend-api 1.0.0 ↔ 1.1.0 배포와 checkout 에러. 템플릿 변수 env를 내 환경(demo-<id>)으로 고르세요. 배포 이벤트(source:demo-deploy)가 그래프에 겹쳐 보입니다.",
+  "description": "시나리오 ② — backend-api 1.0.0 ↔ 1.1.0 배포와 checkout 에러. 템플릿 변수 env를 내 환경(demo-<id>)으로 고르세요. 배포 이벤트(deploy_tool:demo-deploy)가 그래프에 겹쳐 보입니다.",
   "layout_type": "ordered",
   "template_variables": [
     {"name": "env", "prefix": "env", "default": "demo-*", "available_values": []}
@@ -17,7 +17,7 @@
                 "queries": [{"data_source": "metrics", "name": "q", "query": "sum:trace.express.request.hits{$env,service:ringdog-backend-api} by {version}.as_count()"}],
                 "formulas": [{"formula": "q"}], "response_format": "timeseries", "display_type": "bars"
               }],
-              "events": [{"q": "source:demo-deploy $env"}]
+              "events": [{"q": "deploy_tool:demo-deploy $env"}]
             },
             "layout": {"width": 6, "height": 3}
           },
@@ -32,7 +32,7 @@
                 "formulas": [{"formula": "100 * err / hits", "alias": "에러율"}], "response_format": "timeseries", "display_type": "line"
               }],
               "markers": [{"value": "y = 5", "display_type": "error dashed", "label": "모니터 5%"}],
-              "events": [{"q": "source:demo-deploy $env"}]
+              "events": [{"q": "deploy_tool:demo-deploy $env"}]
             },
             "layout": {"width": 6, "height": 3}
           },
@@ -43,7 +43,7 @@
                 "queries": [{"data_source": "metrics", "name": "q", "query": "p95:trace.express.request{$env,service:ringdog-backend-api,resource_name:post_/api/orders/checkout}"}],
                 "formulas": [{"formula": "q", "alias": "checkout p95"}], "response_format": "timeseries", "display_type": "line"
               }],
-              "events": [{"q": "source:demo-deploy $env"}]
+              "events": [{"q": "deploy_tool:demo-deploy $env"}]
             },
             "layout": {"width": 6, "height": 3}
           },
@@ -54,7 +54,7 @@
                 "queries": [{"data_source": "rum", "name": "q", "indexes": ["*"], "compute": {"aggregation": "count"}, "group_by": [], "search": {"query": "@type:error service:ringdog-frontend $env"}}],
                 "formulas": [{"formula": "q"}], "response_format": "timeseries", "display_type": "bars"
               }],
-              "events": [{"q": "source:demo-deploy $env"}]
+              "events": [{"q": "deploy_tool:demo-deploy $env"}]
             },
             "layout": {"width": 6, "height": 3}
           }

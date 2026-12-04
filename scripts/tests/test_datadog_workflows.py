@@ -241,6 +241,14 @@ class DefinitionTest(unittest.TestCase):
             self.assertIn(metric, raw)
         self.assertIn("resource_name:post_/api/orders/checkout", raw)
 
+    def test_error_queries_default_zero(self):
+        # 리뷰(최종) #4: 에러가 없으면 errors 메트릭이 비어 모니터가 OK로 돌아오지 못한다 -> default_zero
+        with open(os.path.join(ROOT, "datadog", "monitors", "checkout-error-rate.json"), encoding="utf-8") as f:
+            mon = json.load(f)["query"]
+        self.assertIn("default_zero(sum:trace.express.request.errors", mon)
+        _, raw = load("rollback-backend-api.json")
+        self.assertIn("default_zero(sum:trace.express.request.errors", raw)
+
     def test_final_reports_link_bits_ai_investigations(self):
         # 사용자 요청(2026-12-04): 마지막 보고에 Bits AI 자동 조사 링크 (시연 뒤 보여 주기)
         url = "https://app.datadoghq.com/bits-ai/investigations"

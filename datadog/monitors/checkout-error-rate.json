@@ -1,7 +1,7 @@
 {
   "name": "[RingDog demo {{env.name}}] checkout 에러율 > 5%",
   "type": "query alert",
-  "query": "sum(last_5m):(sum:trace.express.request.errors{env:demo-*,service:ringdog-backend-api,resource_name:post_/api/orders/checkout} by {env}.as_count() / sum:trace.express.request.hits{env:demo-*,service:ringdog-backend-api,resource_name:post_/api/orders/checkout} by {env}.as_count()) * 100 > 5",
+  "query": "sum(last_5m):(default_zero(sum:trace.express.request.errors{env:demo-*,service:ringdog-backend-api,resource_name:post_/api/orders/checkout} by {env}.as_count()) / sum:trace.express.request.hits{env:demo-*,service:ringdog-backend-api,resource_name:post_/api/orders/checkout} by {env}.as_count()) * 100 > 5",
   "message": "[{{env.name}}] `POST /api/orders/checkout` 에러율이 {{value}}%로 5%를 넘었습니다 (평시 0%).\n시나리오 ② 트리거 — Bits Autonomous Ops scope(`scenario:02-bad-deploy`)가 이 알림을 받아 조사하고, 원인이 배포면 backend-api 롤백을 제안합니다(Slack 승인).\n@slack-<SLACK_ACCOUNT>-<CHANNEL>",
   "tags": [
     "project:ringdog",
