@@ -255,6 +255,8 @@ jobs:
           DB_HOST: ${{ steps.resolve.outputs.db_host }}
           DB_NAME: ${{ steps.resolve.outputs.db_name }}
           DD_DB_PASSWORD: ${{ steps.resolve.outputs.dd_db_password }}
+          # 시나리오 ② Bits 롤백(Kubernetes 액션 + Private Action Runner). repo 변수로만 켠다 — 공유 repo는 기본 꺼짐.
+          BITS_ACTIONS: ${{ vars.BITS_ACTIONS_ENABLED == 'true' && 'true' || 'false' }}
         run: |
           set -euo pipefail
           # 비밀번호는 Secret으로만 두고 Agent가 ENC[k8s_secret@...]로 읽는다 (ConfigMap/Helm release에 남기지 않음).
@@ -265,11 +267,18 @@ jobs:
           sed -e "s|__DB_HOST__|${DB_HOST}|g" -e "s|__DB_NAME__|${DB_NAME}|g" \
             -e "s|__DD_ENV__|${DD_ENV}|g" -e "s|__DB_INSTANCE__|${ENV_NAME}|g" \
             deploy/helm/datadog-agent/postgres-values.tmpl.yaml > "${PG_VALUES}"
-          # Chart pinned: secretBackend.enableGlobalPermissions/roles verified on 3.230.0.
-          helm upgrade --install datadog-agent datadog/datadog --version 3.230.0 \
+          BITS_VALUES=()
+          if [ "${BITS_ACTIONS}" = true ]; then
+            BITS_VALUES=(-f deploy/helm/datadog-agent/bits-actions-values.yaml)
+            echo "Bits 롤백 액션 켬 (BITS_ACTIONS_ENABLED=true)"
+          fi
+          # Chart pinned: 3.279.1 (Cluster Agent 7.86.0). Bits Kubernetes 액션은 차트 3.265.0+·Cluster Agent 7.84.0+ 필요.
+          # secretBackend.enableGlobalPermissions/roles는 3.230.0에서 확인했고 3.279.1에서 helm template으로 다시 확인.
+          helm upgrade --install datadog-agent datadog/datadog --version 3.279.1 \
             -n ${{ env.K8S_NAMESPACE }} --create-namespace \
             -f deploy/helm/datadog-agent/values.yaml \
             -f "${PG_VALUES}" \
+            "${BITS_VALUES[@]}" \
             --set datadog.clusterName="${ENV_NAME}" \
             --set "datadog.tags={project:ringdog,env:${DD_ENV}}" \
             --set datadog.apiKey=${{ secrets.DD_API_KEY }} \

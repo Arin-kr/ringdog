@@ -1,0 +1,20 @@
+# Bits Remediation(시나리오 ②)용 추가 values — repo 변수 BITS_ACTIONS_ENABLED=true일 때만 cd.yml이 -f로 더한다.
+# 꺼져 있으면 Agent는 values.yaml 그대로 동작한다(공유 repo 기본값).
+#
+# Cluster Agent가 Datadog에서 Kubernetes 액션을 받아 실행한다. 허용 액션은 backend-api 롤백 하나뿐이다.
+# - datadog.kubernetesActions.enabled: Cluster Agent에 Deployment patch·ReplicaSet 조회 등 RBAC 부여 (차트 3.279.1 기준
+#   cluster-agent-kubernetes-actions-rbac.yaml에 rollback에 필요한 replicasets get/list 포함 → 추가 RBAC 불필요)
+# - clusterAgent.privateActionRunner: 클러스터마다 runner 하나가 API key만으로 자동 등록(ownerless — Bits guardrail은
+#   ownerless runner에서만 private action을 허가). 정체성은 Secret datadog-private-action-runner-identity에 저장.
+# 전제: org Remote Configuration 켜짐(values.yaml의 datadog.remoteConfiguration도 켜져 있음),
+#       Agent API key에 Remote Configuration·Private Action Runner 권한. docs/demo/02-bad-deploy/datadog-setup.md 1절.
+# 참고: https://docs.datadoghq.com/bits_ai/bits_remediation/infrastructure_actions/
+datadog:
+  kubernetesActions:
+    enabled: true
+clusterAgent:
+  privateActionRunner:
+    enabled: true
+    apiKeyOnlyEnrollment: true
+    actionsAllowlist:
+      - "com.datadoghq.kubernetes.apps.rollbackDeployment"
