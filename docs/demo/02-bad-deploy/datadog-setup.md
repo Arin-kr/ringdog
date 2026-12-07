@@ -45,6 +45,21 @@ Datadog → **Bits AI → Autonomous Ops → Create scope**
 
 이 태그는 `[RingDog demo {{env.name}}] checkout 에러율 > 5%` 모니터에만 있습니다. Watchdog 보조 모니터는 `scenario:02-bad-deploy-aux`라 대상이 아니고, 시나리오 ① 모니터도 대상이 아닙니다.
 
+**Give Bits any extra guidance** (선택 항목이지만 넣습니다). 아래를 그대로 붙여 넣습니다. Slack 채널 이름은 org에 맞게 바꿉니다.
+
+```
+This scope covers the RingDog demo. Each alert group is one environment: env:demo-<id> runs on EKS cluster ringdog-<id>, namespace ringdog.
+To find the cause, compare the alert start with deployment events (deploy_tool:demo-deploy) and the version tag on ringdog-backend-api spans and error logs.
+If errors started right after a backend-api version change, remediate with the Kubernetes "Rollback deployment" action (rollbackDeployment) on deployment backend-api, namespace ringdog, cluster ringdog-<id>, for the alerting env only. It returns to the previous revision.
+Never patch or update the deployment image or spec directly, and do not propose other remediation actions (restart, scale, config changes).
+For Slack notifications use channel #<데모 채널> in the <Slack 워크스페이스> workspace.
+Write everything for humans in Korean: Slack messages, investigation summaries, conclusions, remediation descriptions and reports. Keep code, commands, metric names and IDs as they are.
+```
+
+왜 필요한가 (2026-12-07 리허설 1회차):
+- guidance 없이 돌렸더니 Bits가 원인은 정확히 찾았지만, 대처로 `rollbackDeployment`가 아니라 **이미지 `kubectl patch`**를 제안했습니다. patch에는 guardrail이 없어 "Create Guardrail"만 뜨고 실행되지 않습니다. runner 허용 목록에도 rollback 하나뿐이라 patch용 guardrail을 만들어도 실행이 거부됩니다. **patch guardrail은 만들지 않습니다**(Deployment 아무 필드나 바꿀 수 있는 넓은 권한).
+- Bits가 모니터 메시지의 `@slack-<계정>-<채널>`을 채널 이름 `<계정>-<채널>`로 잘못 읽어 Slack 알림 액션이 실패했습니다. 채널을 guidance에 직접 적습니다.
+
 ## 4. 승인 규칙(guardrail)·승인자
 
 Datadog → **Bits AI → Settings → Guardrails**(Autonomous Ops 설정 안) → New guardrail
