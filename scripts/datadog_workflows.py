@@ -68,6 +68,10 @@ def _step_refs(defn):
 def check_definition(defn, raw_text):
     """정의 파일 문제 목록 (빈 목록 = 통과)."""
     problems = []
+    # 2026-12-07 실측: description이 UTF-8 300바이트를 넘으면 400 (한글은 글자당 3바이트)
+    desc_bytes = len(defn.get("description", "").encode("utf-8"))
+    if desc_bytes > 300:
+        problems.append("description이 %d바이트입니다 (UTF-8 300바이트 이하)" % desc_bytes)
     names = [s.get("name") for s in defn.get("spec", {}).get("steps", [])]
     if len(names) != len(set(names)):
         problems.append("단계 이름이 중복됩니다")

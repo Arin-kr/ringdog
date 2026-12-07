@@ -1,6 +1,6 @@
 {
   "name": "ringdog backend-api 롤백 (예비)",
-  "description": "시나리오 ② 예비 롤백: Bits가 롤백을 제안하지 않을 때 화면에서 env_name=demo-<id>로 수동 실행. 승인 → GitHub demo-deploy version=1.0.0 → 3분 뒤 에러율 보고. 모니터에 연결하지 않음(Bits 승인 요청과 겹치지 않게). repo 정의 파일에서 scripts/datadog-workflows.sh apply로 반영. 화면에서 고치지 말 것.",
+  "description": "시나리오 ② 예비 롤백: Bits가 롤백을 제안하지 않을 때 env_name=demo-<id>로 수동 실행. 승인 → demo-deploy 1.0.0 → 3분 뒤 에러율 보고. 모니터 미연결. repo 정의 파일로만 반영(화면에서 고치지 말 것).",
   "published": true,
   "spec": {
     "handle": "ringdog-rollback-backend-api",

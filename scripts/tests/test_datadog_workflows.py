@@ -60,6 +60,14 @@ class DefinitionTest(unittest.TestCase):
         problems = dw.check_definition(broken, json.dumps(broken, ensure_ascii=False))
         self.assertTrue(any("Nope" in p for p in problems), problems)
 
+    def test_description_fits_300_bytes(self):
+        # 실 API(2026-12-07): description이 UTF-8 300바이트를 넘으면 400 "exceeds size limit of [300] characters"
+        defn, _ = load("mitigate-widget.json")
+        broken = copy.deepcopy(defn)
+        broken["description"] = "가" * 101  # 101자 = 303바이트
+        problems = dw.check_definition(broken, json.dumps(broken, ensure_ascii=False))
+        self.assertTrue(any("description" in p for p in problems), problems)
+
     def test_merge_step_needs_readiness_gate(self):
         # 실 API(2026-12-04): 들어오는 연결(분기+오류 처리)이 2개 이상인 단계는 readinessGate가 없으면 400
         defn, _ = load("mitigate-widget.json")
