@@ -25,6 +25,8 @@ echo "$p" | grep -q '"version:1.1.0"' || fail "event version tag"
 echo "$p" | grep -q '"deploy_tool:demo-deploy"' || fail "event deploy_tool tag"
 echo "$p" | grep -q '"source:' && fail "source: is reserved in event search; use deploy_tool:"
 echo "$p" | grep -q '"service:ringdog-backend-api"' || fail "event service tag"
+# 2026-12-07 실측: source_type_name "github"인 이벤트는 202로 받고도 저장되지 않는다(조회·Event Explorer 모두 없음)
+echo "$p" | grep -q 'source_type_name' && fail "source_type_name drops the event; omit it"
 command -v node >/dev/null && { echo "$p" | node -e 'JSON.parse(require("fs").readFileSync(0,"utf8"))' || fail "event payload is valid JSON"; }
 # parse_revisions: 줄마다 "<revision> <image>" (kubectl get rs 출력 가공본)에서 최신 두 개
 out=$(printf '3 r/ringdog-backend-api:1.1.0\n1 r/ringdog-backend-api:abc\n2 r/ringdog-backend-api:1.0.0\n' | parse_revisions)

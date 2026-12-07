@@ -421,8 +421,7 @@ jobs:
             "title": "RingDog deploy to $EKS_CLUSTER_NAME",
             "text": "Deployed commit ${{ github.sha }} by ${{ github.actor }} via GitHub Actions cd.yml",
             "tags": ["project:ringdog", "env:${DD_ENV}", "demo_env:${ENV_ID}", "service:ringdog", "sha:${{ github.sha }}"],
-            "alert_type": "info",
-            "source_type_name": "github"
+            "alert_type": "info"
           }
           EOF
 

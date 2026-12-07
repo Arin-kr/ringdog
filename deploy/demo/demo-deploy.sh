@@ -50,7 +50,7 @@ deploy_args() {
 event_payload() {
   local v="$1" env="$2" actor="$3"
   cat <<EOF
-{"title": "ringdog-backend-api ${v} 배포 (demo-deploy)", "text": "demo-deploy by ${actor} — ${env} backend-api version ${v}", "tags": ["project:ringdog", "env:${env}", "service:ringdog-backend-api", "version:${v}", "deploy_tool:demo-deploy"], "alert_type": "info", "source_type_name": "github"}
+{"title": "ringdog-backend-api ${v} 배포 (demo-deploy)", "text": "demo-deploy by ${actor} — ${env} backend-api version ${v}", "tags": ["project:ringdog", "env:${env}", "service:ringdog-backend-api", "version:${v}", "deploy_tool:demo-deploy"], "alert_type": "info"}
 EOF
 }
 
