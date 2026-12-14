@@ -272,7 +272,12 @@ async function memberCheckout(page) {
     await coupon.waitFor({ state: "visible", timeout: 15000 });
   }
   if (Math.random() >= COUPON_RATIO) {
-    await coupon.fill("");
+    // fill("")은 DOM 값만 비우고 React 상태(기본값 RINGDOG100)는 그대로라 쿠폰이 항상 전송됐다.
+    // 로그인과 같이 키보드로 지워 onChange가 발생하게 한다 → 쿠폰 없는 주문(coupon_code 미전송)
+    await coupon.click();
+    await page.keyboard.press("Control+A");
+    await page.keyboard.press("Backspace");
+    await page.waitForTimeout(300);
   }
   // 헤더 검색·챗 위젯 버튼과 구분: 쿠폰 입력이 있는 결제 form의 submit만
   const pay = page.locator('main form:has(input[placeholder="RINGDOG100"]) button[type="submit"]');
