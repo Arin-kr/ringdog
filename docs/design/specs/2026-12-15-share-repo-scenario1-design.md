@@ -64,7 +64,7 @@
 
 ### 5.1 "어느 쪽" 프로필
 
-같은 정의 파일(`datadog/monitors/*.json`, `datadog/dashboards/*.json`, `datadog/workflows/*.json`)을 프로필 값으로 채워 반영한다. 프로필 값은 **repo에 두지 않고** 반영하는 사람의 로컬 파일(`~/.ringdog-datadog.<profile>.env`, `chmod 600`)에 둔다. repo에는 변수 이름과 예시(자리표시)만.
+같은 정의 파일(`datadog/monitors/*.json`, `datadog/dashboards/*.json`, `datadog/workflows/*.json`)을 프로필 값으로 채워 반영한다. 프로필 값은 **repo 파일에 두지 않는다.** 개발 쪽은 반영하는 사람의 로컬 파일(`~/.ringdog-datadog.dev.env`, `chmod 600`), 공유 쪽은 공유 repo의 GitHub Variables(6절)에 둔다. repo에는 변수 이름과 예시(자리표시)만.
 
 | 값 | 개발 쪽 (예) | 공유 쪽 (예) | 쓰는 곳 |
 |---|---|---|---|
