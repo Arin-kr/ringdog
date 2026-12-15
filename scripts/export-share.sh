@@ -86,7 +86,7 @@ rsync -a --files-from="$LIST" "$SRC/" "$TARGET/"
 echo "복사 완료: $(wc -l <"$LIST" | tr -d ' ')개 파일 -> $TARGET"
 
 # 4) 제외 경로를 가리키는 md 링크가 있는 줄 삭제 (안전망)
-LINK_RE='\]\([^)]*(02-bad-deploy|datadog-workflow\.md|docs/design|(\.\./)+design/)[^)]*\)'
+LINK_RE='\]\([^)]*(02-bad-deploy|docs/design|(\.\./)+design/)[^)]*\)'
 while IFS= read -r -d '' md; do
   if grep -Eq "$LINK_RE" "$md"; then
     sed -i -E "\#$LINK_RE#d" "$md"

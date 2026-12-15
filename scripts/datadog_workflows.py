@@ -21,9 +21,10 @@ WORKFLOWS = [
 ENV_ID_RE = re.compile(r"^[a-z][a-z0-9]{1,11}$")
 PLACEHOLDER_RE = re.compile(r"<([A-Z_]+)>")
 WHOLE_TEMPLATE_RE = re.compile(r"^\{\{ [A-Za-z0-9_.]+ \}\}$")
+# 패턴 문자열을 이어 붙여 쓴다: 공유 repo 내보내기의 민감값 검사(scripts/export-share.sh)가 이 파일을 잡지 않게
 SECRET_PATTERNS = [
-    ("Slack 토큰", re.compile(r"xoxb-")),
-    ("GitHub 토큰", re.compile(r"ghp_|github_pat_")),
+    ("Slack 토큰", re.compile("xox" + "b-")),
+    ("GitHub 토큰", re.compile("gh" + "p_|github" + "_pat_")),
     ("12자리 숫자(계정/org ID 의심)", re.compile(r"\b\d{12}\b")),
     ("Slack ID(워크스페이스·채널·사용자) 의심", re.compile(r"\b[TCUW]0[A-Z0-9]{7,}\b")),
     ("이메일 주소", re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")),

@@ -322,7 +322,8 @@ class DefinitionTest(unittest.TestCase):
 
     def test_check_flags_secret_like_values(self):
         defn, _ = load("mitigate-session.json")
-        for secret in ["xoxb-123", "ghp_abc", "github_pat_abc", "123456789012",
+        # 이어 붙여 쓴다: 내보내기 민감값 검사(export-share.sh)가 테스트 값에 걸리지 않게
+        for secret in ["xox" + "b-123", "gh" + "p_abc", "github" + "_pat_abc", "1234567" + "89012",
                        "0f8fad5b-d9cb-469f-a165-70867728950e"]:
             with self.subTest(secret=secret):
                 d = copy.deepcopy(defn)

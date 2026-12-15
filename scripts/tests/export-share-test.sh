@@ -19,19 +19,22 @@ if bash "$EXPORT" "$OUT" --dry-run >"$WORK/run.log" 2>&1; then ok "dry-run 성�
 for p in docs/design docs/worklog .claude .superpowers apps/android-app PRD_v1.yaml docs/demo/02-bad-deploy node_modules; do
   check "없음: $p" test ! -e "$OUT/$p"
 done
-check "없음: datadog-workflow.md" absent 'datadog-workflow.md'
+check "있음: datadog-workflow.md(시나리오 ① 자동 대처 문서)" test -f "$OUT/docs/demo/01-flash-sale-db/datadog-workflow.md"
 check "없음: node_modules(하위)" absent node_modules
 check "없음: *.tfvars" test -z "$(find "$OUT" -name '*.tfvars' -print -quit)"
 for p in scripts/demo-up.sh infra/terraform/team/github.tf docs/demo/01-flash-sale-db/README.md infra/terraform/team/terraform.tfvars.example; do
   check "있음: $p" test -f "$OUT/$p"
 done
 check "없음: 내보내기 도구" test ! -e "$OUT/scripts/export-share.sh" -a ! -e "$OUT/scripts/share-manifest.txt" -a ! -e "$OUT/scripts/tests/export-share-test.sh"
-check "없음: 자동 대처 Workflow 도구" test ! -e "$OUT/datadog/workflows" -a ! -e "$OUT/scripts/datadog-workflows.sh" -a ! -e "$OUT/scripts/datadog_workflows.py" -a ! -e "$OUT/scripts/tests/datadog-workflows-test.sh" -a ! -e "$OUT/scripts/tests/test_datadog_workflows.py" -a ! -e "$OUT/scripts/tests/rollback-summarize-test.js"
+for p in datadog/workflows/mitigate-widget.json datadog/workflows/mitigate-session.json scripts/datadog_apply.py scripts/datadog_profile.py scripts/datadog_workflows.py scripts/datadog-apply.sh scripts/tests/datadog-apply-test.sh scripts/tests/test_datadog_apply.py scripts/tests/test_datadog_profile.py scripts/tests/test_datadog_workflows.py .github/workflows/datadog-apply.yml .github/workflows/env.yml; do
+  check "있음(시나리오 ① 자동 대처·env): $p" test -f "$OUT/$p"
+done
+check "없음(시나리오 ② 예비 롤백): rollback-backend-api.json·rollback-summarize-test.js" test ! -e "$OUT/datadog/workflows/rollback-backend-api.json" -a ! -e "$OUT/scripts/tests/rollback-summarize-test.js"
 for p in .github/workflows/demo-deploy.yml .github/workflows/demo-build.yml deploy/demo/demo-deploy.sh deploy/demo/tests/demo-deploy-test.sh scripts/demo-deploy.sh datadog/monitors/checkout-error-rate.json datadog/monitors/watchdog-backend-api.json datadog/dashboards/demo-bad-deploy.json; do
   check "없음(시나리오 ② 전용): $p" test ! -e "$OUT/$p"
 done
 check "있음(공통): bits-actions-values.yaml" test -f "$OUT/deploy/helm/datadog-agent/bits-actions-values.yaml"
-check "md에 제외 경로 링크 없음" test -z "$(grep -rEl --include='*.md' '\]\([^)]*(02-bad-deploy|datadog-workflow\.md|docs/design|(\.\./)+design/)[^)]*\)' "$OUT")"
+check "md에 제외 경로 링크 없음" test -z "$(grep -rEl --include='*.md' '\]\([^)]*(02-bad-deploy|docs/design|(\.\./)+design/)[^)]*\)' "$OUT")"
 
 echo "== 민감값 검사 (픽스처 repo) =="
 # 작은 git repo를 원본으로 삼고 manifest를 따로 지정한다.
@@ -55,7 +58,7 @@ check "링크 줄 삭제(픽스처)" bash -c '
   printf "keep\n[x](./02-bad-deploy/README.md)\n[y](../docs/design/a.md)\n[z](datadog-workflow.md)\nend\n" >"$1/README.md"
   git -C "$1" add README.md; rm -rf "$2/o3"; mkdir -p "$2/o3"
   SRC_ROOT="$1" SHARE_MANIFEST="$2/m.txt" bash "$3" "$2/o3" --dry-run >/dev/null 2>&1 &&
-  [ "$(cat "$2/o3/README.md")" = "$(printf "keep\nend")" ]' _ "$FIX" "$WORK" "$EXPORT"
+  [ "$(cat "$2/o3/README.md")" = "$(printf "keep\n[z](datadog-workflow.md)\nend")" ]' _ "$FIX" "$WORK" "$EXPORT"
 
 echo "== 대상 검증 (비 dry-run) =="
 FIXOK="$WORK/fixok"; mkdir -p "$FIXOK"; git -C "$FIXOK" init -q
