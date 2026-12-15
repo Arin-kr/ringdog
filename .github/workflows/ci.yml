@@ -62,6 +62,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # @ringdog/shared는 dist/를 진입점으로 쓰므로 테스트 전에 빌드해야 앱 테스트가 import할 수 있다
+      - name: Build shared package
+        run: pnpm --filter @ringdog/shared build
+
       - name: Unit test (pnpm -r run test)
         run: pnpm test
 
