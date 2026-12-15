@@ -6,7 +6,7 @@ Datadog Agent는 [3. 서비스 배포](./03-deploy.md)에서 자동으로 설치
 ## 4-1. 계정과 키
 
 - 팀원: repo 관리자에게 Datadog org 초대를 받습니다.
-- API Key / Application Key: repo 관리자가 GitHub Secrets에 등록해 두었습니다 ([3-1](./03-deploy.md#3-1-github-secrets-최초-1회-repo-관리자)). 팀원이 따로 만들 필요는 없습니다.
+- API Key / Application Key: repo 관리자가 GitHub Secrets에 등록해 두었습니다 ([3-1](./03-deploy.md#3-1-github-secrets와-variables-최초-1회-repo-관리자)). 팀원이 따로 만들 필요는 없습니다.
 
 ## 4-2. RUM 애플리케이션 (최초 1회, repo 관리자)
 
@@ -17,13 +17,13 @@ Application ID와 Client Token을 GitHub Secrets(`DD_RUM_APPLICATION_ID`, `DD_RU
 
 ## 4-3. Slack 연동 (최초 1회)
 
-데모 알람은 **repo 관리자의 개인 Slack 워크스페이스(Free 플랜) 채널**을 사용합니다.
+공유 repo의 알림·승인 버튼·조치 보고는 모두 **`[mzc]_internal ws` 워크스페이스의 `#mzc_kisv_datadog_dev`** 채널로 갑니다(개발 repo는 별도 채널).
 
 | 담당 | 할 일 |
 |---|---|
-| repo 관리자 | Datadog → Integrations → **Slack** 설치, 데모 채널을 Datadog에 연결 (최초 1회) |
+| repo 관리자 | Datadog → Integrations → **Slack**에 `[mzc]_internal ws` 연결, `#mzc_kisv_datadog_dev`를 Datadog에 추가, 채널에 Datadog 앱 초대 (최초 1회) |
 | repo 관리자 | 팀원을 Slack 워크스페이스와 데모 채널에 초대 |
-| 팀원 | 초대 수락. 알람 멘션을 받으려면 Slack 계정이 Datadog과 연결되어 있어야 할 수 있음 |
+| 팀원 | 초대 수락. **승인 버튼을 누르려면** Slack 계정을 Datadog 계정과 연결 (첫 클릭 때 안내됨) |
 
 데모 채널은 알람 수신용입니다. 환경은 사람마다 따로 올리므로 사용 공지는 필요 없고, 누가 떠 있는지는 `bash scripts/demo-list.sh`로 봅니다.
 
@@ -59,9 +59,11 @@ GitHub Actions 로그에서 "Deploy / upgrade Datadog Agent" 단계가 실행되
 
 ## 4-6. 데모용 설정
 
-모니터, 대시보드 같은 시나리오별 설정은 각 시나리오 문서에 정리합니다.
+모니터·대시보드·자동 대처 Workflow는 화면에서 만들지 않고 반영 도구로 만듭니다. 공유 repo는 관리자가 Actions → **datadog-apply**(`check` → `apply`)로 반영합니다(값은 repo Secrets·Variables, [3-1](./03-deploy.md#3-1-github-secrets와-variables-최초-1회-repo-관리자)). 자세한 내용은 [`datadog/README.md`](../../datadog/README.md).
+
+시나리오별 설정은 각 시나리오 문서에 정리합니다.
 → [데모 시나리오 목록](../demo/README.md)
 
-시나리오 ① 설정(Slack 연동, Bits AI SRE)은 [`docs/demo/01-flash-sale-db/datadog-setup.md`](../demo/01-flash-sale-db/datadog-setup.md)를 따릅니다.
+시나리오 ① 설정(Slack 연동, Bits AI SRE)은 [`docs/demo/01-flash-sale-db/datadog-setup.md`](../demo/01-flash-sale-db/datadog-setup.md), Slack 승인 자동 대처는 [`datadog-workflow.md`](../demo/01-flash-sale-db/datadog-workflow.md)를 따릅니다.
 
 다음 단계: [5. 데모 시나리오](../demo/README.md)

@@ -1,19 +1,27 @@
 # 시나리오 ① 자동 대처 (Datadog Workflow Automation)
 
-> **개발 repo 전용(개발 중).** 공유 repo(`ringdog-demo`)에는 포함하지 않습니다. 공유 repo의 시연은 사람이 `demo-control.sh`로 대처하는 수동 흐름입니다([README](./README.md)).
-> 모니터 알림 → Slack 승인 버튼 → GitHub Actions `demo-control`을 자동으로 잇는 설정입니다. Workflow는 화면에서 만들지 않고 **정의 파일(`datadog/workflows/*.json`)을 `scripts/datadog-workflows.sh`로 반영**합니다.
-> **public repo 주의:** Slack 워크스페이스·채널 ID, org ID, 토큰 값은 문서와 커밋에 남기지 않습니다. `<...>` 자리표시는 본인 환경 값으로 바꿔 쓰고 값 자체는 저장하지 않습니다.
+> 모니터 알림 → Slack 승인 버튼 → GitHub Actions `demo-control`을 자동으로 잇는 설정입니다. **개발 repo와 공유 repo(`mzc-isv-group/ringdog-demo`) 모두** 씁니다. 버튼이 안 오거나 시간이 지나면 사람이 `demo-control`(Actions 화면 또는 `demo-control.sh`)로 같은 조치를 합니다([README](./README.md)).
+> Workflow는 화면에서 만들지 않고 **정의 파일(`datadog/workflows/*.json`)을 반영 도구(`scripts/datadog-apply.sh`, 공유 repo는 Actions `datadog-apply`)로 반영**합니다. 개발/공유 프로필 구분은 [datadog/README.md](../../../datadog/README.md).
+> **public repo 주의:** Slack 워크스페이스·채널 ID, org ID, 토큰 값은 문서와 커밋에 남기지 않습니다. 값은 개발은 로컬 파일, 공유는 repo Secrets·Variables에만 둡니다.
 > Slack 연동과 Bits AI SRE는 [datadog-setup.md](./datadog-setup.md)를 먼저 끝냅니다.
 
 ## 환경(env_id) 주의
 
 Workflow는 GitHub Actions의 `demo-control.yml`을 호출하므로 **필수 입력 `env_id`를 함께 넘겨야** 합니다. 모니터는 환경별 multi-alert이고, 모니터 메시지의 호출 줄이 `{{env.name}}`(`demo-<id>`)을 Workflow 입력 `env_name`으로 넘깁니다. 첫 단계 `Resolve_env`가 여기서 `<id>`를 꺼내 이후 단계의 `env_id`와 쿼리에 씁니다.
 
-**허용 환경만 반응합니다 (공용 org 보호).** 같은 org의 다른 사람 환경(`demo-<다른 id>`)에서 Alert가 나도 Workflow가 돌지 않도록 두 겹으로 막습니다.
-- 모니터 호출 줄: `{{#is_alert}}{{#is_exact_match "env.name" "demo-<허용 id>"}}@workflow-...{{/is_exact_match}}{{/is_alert}}` — 허용 환경의 Alert일 때만 호출.
-- Workflow 안 `Resolve_env`/`Check_env`: 허용 목록 밖이면 Slack에 "자동 대처 대상 아님" 한 줄만 보내고 끝. 화면에서 직접 실행했거나 모니터 줄이 잘못 고쳐졌을 때만 보이는 안전장치입니다.
+**자기 프로필 환경만 반응합니다 (공용 org 보호).** 같은 org의 다른 repo·다른 사람 환경에서 Alert가 나도 엉뚱한 repo의 `demo-control`이 돌지 않도록 막습니다.
 
-Workflow는 반영에 쓴 **Application Key 주인 계정 권한으로 실행**됩니다(Slack·GitHub 실행 기록에 그 계정이 남음).
+| | 개발(dev) | 공유(share) |
+|---|---|---|
+| 모니터가 보는 환경 | `ENV_INCLUDE` 목록만 (쿼리 자체가 그 env만 봄) | `demo-*`에서 `ENV_EXCLUDE`(개발 env)를 뺀 나머지 |
+| 모니터 호출 줄 | `{{#is_alert}}{{#is_exact_match "env.name" "demo-<id>" …}}@workflow-ringdog-mitigate-…{{/is_exact_match}}{{/is_alert}}` | `{{#is_alert}}@workflow-ringdog-share-mitigate-…{{/is_alert}}` |
+| Workflow `Resolve_env`/`Check_env` 허용 목록 | `ENV_INCLUDE` 목록 | `*` (형식이 `demo-<id>`이기만 하면 허용) |
+| `demo-control`을 실행하는 repo | 개발 repo | `mzc-isv-group/ringdog-demo` |
+
+- 개발 쪽 env를 늘리면 공유 쪽 `ENV_EXCLUDE`에도 같은 env를 넣고 **공유 쪽을 먼저** 다시 반영합니다. 겹치면 반영 도구가 멈춥니다.
+- Workflow 안 `Check_env`는 허용 밖이면 Slack에 "자동 대처 대상 아님" 한 줄만 보내고 끝납니다. 화면에서 직접 실행했을 때만 보이는 안전장치입니다.
+
+Workflow는 반영에 쓴 **Application Key 주인 계정 권한으로 실행**됩니다(Slack·GitHub 실행 기록에 그 계정이 남음). 공유 쪽은 `mzc_tech` 소유 키를 씁니다.
 
 Workflow의 "Make a decision" 버튼을 누르는 사람은 Slack 계정이 Datadog 계정과 연결되어 있어야 합니다 (첫 클릭 때 안내됨).
 
@@ -21,11 +29,13 @@ Workflow의 "Make a decision" 버튼을 누르는 사람은 Slack 계정이 Data
 
 GitHub Actions 실행 단계(`triggerWorkflowRun`)는 Workflow **Connection을 쓰지 않고** Datadog의 GitHub 연동(GitHub App)으로 인증합니다. 편집 화면의 이 단계에도 Connection 칸이 없습니다. Connection을 정의에 붙이면 실행할 때 `CONNECTION_INTEGRATION_NOT_ALLOWED_BY_BUNDLE`로 실패합니다(2026-12-04 실측).
 
-경로: Datadog → **Integrations** → **GitHub**. Datadog GitHub App이 대상 repo(`Arin-kr/ringdog`)에 설치되어 있고 Actions 쓰기 권한이 있어야 합니다. 2026-12-04 기준 이 org의 GitHub 연동은 이미 이 repo에 접근할 수 있어 추가 설정 없이 동작했습니다.
+경로: Datadog → **Integrations** → **GitHub**. Datadog GitHub App이 대상 repo에 설치되어 있고 Actions 쓰기 권한이 있어야 합니다.
+- 개발 repo: 2026-12-04 기준 이미 접근 가능.
+- 공유 repo: GitHub org `mzc-isv-group` 관리자가 Datadog GitHub App을 `ringdog-demo` repo에 설치합니다(최초 1회). 설치 전에는 승인 후 `Trigger_*` 단계가 실패하고 `Notify_dispatch_failed`가 옵니다.
 
-## 2. 1차 Workflow `ringdog 인기상품 장애 대응`
+## 2. 1차 Workflow `<HANDLE_PREFIX> 인기상품 장애 대응`
 
-정의: `datadog/workflows/mitigate-widget.json` (handle `ringdog-mitigate-widget`). 트리거 모니터 `[RingDog demo {{env.name}}] 인기상품 API 지연 지속`.
+정의: `datadog/workflows/mitigate-widget.json` (handle `<HANDLE_PREFIX>-mitigate-widget`: 개발 `ringdog-…`, 공유 `ringdog-share-…`). 트리거 모니터 `[<NAME_PREFIX> {{env.name}}] 인기상품 API 지연 지속`.
 완화(위젯 OFF) + 근본 수정(인덱스 적용 + 위젯 ON), 사람 승인 2번.
 
 | 단계 | 하는 일 |
@@ -41,9 +51,9 @@ GitHub Actions 실행 단계(`triggerWorkflowRun`)는 Workflow **Connection을 �
 
 주의: 두 번째 승인 문구의 PR(브랜치 `demo/fix-index-<env_id>-<날짜>`)은 시연 중 MCP가 만드는 것이며 **절대 main에 머지하지 않습니다**. 머지하면 cd.yml이 실행됩니다. DB에는 `fix-index`가 같은 인덱스를 직접 만들고, `reset`이 지우고 PR을 닫습니다.
 
-## 3. 2차 Workflow `ringdog 배치 세션 종료`
+## 3. 2차 Workflow `<HANDLE_PREFIX> 배치 세션 종료`
 
-정의: `datadog/workflows/mitigate-session.json` (handle `ringdog-mitigate-session`). 트리거 모니터 `[RingDog demo {{env.name}}] DB 블로킹 세션 지속`.
+정의: `datadog/workflows/mitigate-session.json` (handle `<HANDLE_PREFIX>-mitigate-session`). 트리거 모니터 `[<NAME_PREFIX> {{env.name}}] DB 블로킹 세션 지속`.
 
 | 단계 | 하는 일 |
 |---|---|
@@ -66,41 +76,21 @@ GitHub Actions 실행 단계(`triggerWorkflowRun`)는 Workflow **Connection을 �
 
 ## 4. 반영
 
-### 준비 (한 번)
+모니터·대시보드와 함께 같은 도구가 반영합니다. 명령과 값 위치는 [datadog/README.md 반영](../../../datadog/README.md#반영)에 있습니다. Workflow 관련으로 알아 둘 것:
 
-1. Datadog Application Key 발급. 로컬 WSL에만 둡니다(커밋 금지).
-2. 1절 GitHub 연동이 대상 repo에 접근할 수 있는지 확인합니다.
-3. Slack 워크스페이스 ID와 데모 채널 이름을 확인합니다.
-4. 모니터가 `env:demo-*` + `by {env}` 정의로 반영되어 있어야 합니다([datadog/README.md](../../../datadog/README.md)).
-5. 승인 버튼을 누를 사람의 Slack 계정을 Datadog 계정과 연결합니다(첫 클릭 때 안내됨).
+- `apply` 순서는 Workflow → 트리거 모니터(메시지 끝에 호출 줄 1줄) → Composite → 대시보드입니다. 몇 번 실행해도 같은 결과이고, 호출 줄은 항상 1줄로 맞춰집니다.
+- 같은 이름의 Workflow가 2개 이상이면 아무것도 바꾸지 않고 멈춥니다. 화면에서 정리한 뒤 다시 실행합니다.
+- 시나리오 ② 예비 롤백(`rollback-backend-api.json`)은 개발 프로필에서만 반영되고 **모니터에 연결하지 않습니다**(출력 "모니터 연결 없음(수동 실행)"). 화면에서 `env_name=demo-<id>`로 직접 실행합니다.
+- 정의를 고칠 때: `datadog/workflows/*.json` 수정 → `bash scripts/datadog-apply.sh check` → `bash scripts/tests/datadog-apply-test.sh` → 개발 `apply`, 공유는 export 후 Actions `datadog-apply`. 화면에서 고친 내용은 다음 `apply` 때 덮어써집니다.
+- 승인 버튼을 누를 사람은 Slack 계정을 Datadog 계정과 연결해야 합니다(첫 클릭 때 안내됨). 공유 쪽 Slack 워크스페이스는 `[mzc]_internal ws`입니다.
 
-값은 WSL의 `~/.ringdog-workflows.env`에만 넣고 `chmod 600` 합니다. 이름만 적으면 아래와 같습니다(값은 문서·채팅·커밋에 남기지 않음).
+### 개발 repo 첫 전환 (2026-12-15 이후 한 번)
 
-```bash
-DD_API_KEY=
-DD_APP_KEY=
-DD_SITE=datadoghq.com
-SLACK_TEAM_ID=
-SLACK_CHANNEL=
-WORKFLOW_ENVS=        # 자동 대처를 허용할 env_id, 쉼표 구분 (예: arin 또는 arin,arin2)
-# GITHUB_REPO=        # 생략 시 arin-kr/ringdog
-```
+예전 도구(`datadog-workflows.sh`)로 만든 개발 쪽 모니터·Workflow는 이름이 그대로라 새로 만들지 않고 이어받습니다. **공유 쪽을 켜기 전에** 합니다.
 
-### 명령 (WSL, repo 루트)
-
-```bash
-bash scripts/datadog-workflows.sh check                                        # 정의 파일 검사 (키 불필요)
-set -a; source ~/.ringdog-workflows.env; set +a
-bash scripts/datadog-workflows.sh apply                                        # Workflow 생성·갱신 + 모니터에 호출 줄 연결
-bash scripts/datadog-workflows.sh delete                                       # 호출 줄 제거 + Workflow 삭제
-```
-
-- `apply`는 몇 번을 실행해도 같은 결과입니다. 같은 이름의 Workflow가 있으면 갱신하고, 모니터 호출 줄은 항상 1줄로 맞춥니다.
-- 시나리오 ② 예비 롤백(`rollback-backend-api.json`)도 같은 도구로 반영되지만 **모니터에 연결하지 않습니다**(`WORKFLOWS`의 `monitor: None`, 출력 "모니터 연결 없음(수동 실행)"). 화면에서 `env_name=demo-<id>`로 직접 실행합니다.
-- 같은 이름의 Workflow나 모니터가 2개 이상이면 아무것도 바꾸지 않고 멈춥니다. 화면에서 정리한 뒤 다시 실행합니다.
-- **허용 환경을 바꿀 때:** `WORKFLOW_ENVS`를 고치고 `apply`를 다시 실행합니다(모니터 줄과 Workflow 허용 목록이 함께 바뀜).
-- **모니터를 repo JSON(`datadog/monitors`)으로 다시 import했을 때:** repo JSON에는 호출 줄이 없으므로 `apply`를 다시 실행해 붙입니다.
-- 정의를 고칠 때는 `datadog/workflows/*.json`을 고친 뒤 `check` → `bash scripts/tests/datadog-workflows-test.sh` → `apply` 순서로 반영합니다. 화면에서 고친 내용은 다음 `apply` 때 덮어써집니다.
+1. `~/.ringdog-datadog.dev.env`를 만듭니다(`chmod 600`). 변수 이름: `DD_API_KEY`, `DD_APP_KEY`, `DD_SITE`, `RINGDOG_PROFILE=dev`, `NAME_PREFIX=RingDog demo`, `HANDLE_PREFIX=ringdog`, `ENV_INCLUDE=<개발 env, 쉼표 구분>`, `ENV_EXCLUDE=`(빈 값), `SLACK_MENTION`, `SLACK_TEAM_ID`, `SLACK_CHANNEL`, `GITHUB_REPO`. 예전 `~/.ringdog-workflows.env`의 값을 옮기고 `WORKFLOW_ENVS`는 `ENV_INCLUDE`가 됩니다.
+2. `check --live` → `adopt`(기존 모니터 7개에 태그만, 백업 파일 경로 출력) → `apply`.
+3. 개발 모니터 쿼리가 개발 env만 보는지, Composite의 Bits AI SRE 토글과 Bits Autonomous Ops scope(`scenario:02-bad-deploy`)가 그대로인지 화면에서 확인합니다.
 
 ## 5. 검증 기록 (2026-12-04, `demo-arin`)
 
@@ -116,4 +106,4 @@ bash scripts/datadog-workflows.sh delete                                       #
 정의를 만들면서 확인한 Datadog Workflow 동작:
 - 들어오는 연결(분기 + 오류 처리)이 2개 이상인 단계는 `readinessGate`가 있어야 저장됩니다.
 - 메트릭 쿼리의 태그 중괄호 안 `{{ }}` 템플릿은 치환되지 않습니다. 쿼리는 `Resolve_env`에서 완성하고 쿼리 칸에는 템플릿 하나만 씁니다.
-- 위 두 가지와 GitHub 단계 Connection 금지는 `datadog-workflows.sh check`가 검사합니다.
+- 위 두 가지와 GitHub 단계 Connection 금지는 `datadog-apply.sh check`가 검사합니다.

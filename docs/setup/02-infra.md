@@ -11,9 +11,25 @@
 | 누가 | 언제 | 무엇을 |
 |---|---|---|
 | repo 관리자 | 계정당 1회 | bootstrap, team 스택(`github_repos` 지정), 각 repo에 Secret 등록 → [2-1](#2-1-bootstrap-계정당-최초-1회), [2-2](#2-2-team-스택-계정당-최초-1회-repo-관리자) |
-| 팀원 | 데모 때마다 | `bash scripts/demo-up.sh <env_id>` → 시연 → `bash scripts/demo-down.sh <env_id>` |
+| 팀원 | 데모 때마다 | GitHub Actions **env**(`up`) → 시연 → **env**(`down`). CLI(`demo-up.sh`·`demo-down.sh`)는 대체 경로 |
 
 ## 한 번에 올리기 / 내리기 (팀원, bootstrap·team 스택이 이미 있을 때)
+
+### GitHub Actions (권장, 브라우저만)
+
+공유 repo → **Actions → env → Run workflow** (브랜치 `main`).
+
+| action | env_id | 하는 일 | 소요 |
+|---|---|---|---|
+| `up` | 본인 환경 이름 | 아래 `demo-up.sh`와 같음. 끝나면 실행 화면 Summary에 쇼핑몰 주소 | 약 40분 |
+| `down` | 본인 환경 이름 | 아래 `demo-down.sh`와 같음. 끝나면 남은 환경 목록 | 약 20분 |
+| `list` | 비움 | 떠 있는 환경과 Owner(올린 사람, `gha-<GitHub 사용자>`) | 수 초 |
+
+- 같은 `env_id`는 한 번에 하나만 실행됩니다. 실행 화면을 닫아도 계속 돕니다.
+- AWS 접근은 repo Secret `AWS_INFRA_ROLE_ARN`(team 스택의 인프라 Role, `main`만 신뢰)으로 합니다. 팀원 AWS 계정은 필요 없습니다.
+- CLI로 올린 환경을 Actions로 내리거나 그 반대도 됩니다(같은 state·같은 스크립트).
+
+### CLI (대체 경로, WSL)
 
 WSL에서 repo 폴더로 이동한 뒤 실행합니다. `<env_id>`는 본인 환경 이름입니다([규칙](./01-prerequisites.md#1-3-1-환경-이름env_id과-동시-환경-수)). 둘 다 시작 전에 확인을 묻습니다.
 
@@ -65,10 +81,10 @@ terraform init && terraform apply
    ```bash
    (cd infra/terraform/team && terraform init && terraform apply)
    ```
-3. output `github_deploy_role_arns`에서 repo별 Role ARN을 확인해 **각 repo의 GitHub Secret `AWS_ROLE_ARN`**에 등록합니다(repo → Settings → Secrets and variables → Actions). ARN은 문서·채팅에 적지 않습니다. 이 Role은 해당 repo의 `main` 브랜치만 신뢰합니다.
-4. 나머지 Secret(`DD_API_KEY` 등)은 [3-1](./03-deploy.md#3-1-github-secrets-최초-1회-repo-관리자)을 따릅니다.
+3. output `github_deploy_role_arns`에서 repo별 Role ARN을 확인해 **각 repo의 GitHub Secret `AWS_ROLE_ARN`**에, output `github_infra_role_arns`(Actions `env`용 인프라 Role `ringdog-gha-infra-<key>`)는 **`AWS_INFRA_ROLE_ARN`**에 등록합니다(repo → Settings → Secrets and variables → Actions). ARN은 문서·채팅에 적지 않습니다. 두 Role 모두 해당 repo의 `main` 브랜치만 신뢰합니다. 인프라 Role은 환경 전체를 만들고 지우므로 팀 IAM 그룹과 같은 AdministratorAccess입니다 — **공유 repo `main`은 브랜치 보호(PR 리뷰 필수)를 켜고 Write 권한자를 데모 팀으로 한정**합니다.
+4. 나머지 Secret(`DD_API_KEY` 등)은 [3-1](./03-deploy.md#3-1-github-secrets와-variables-최초-1회-repo-관리자)을 따릅니다.
 
-다른 output: `team_group_name`(팀 IAM 그룹), `eks_admin_role_name`(kubectl 접속 Role), `datadog_integration_role_name`, `ecr_repository_urls`.
+다른 output: `team_group_name`(팀 IAM 그룹), `eks_admin_role_name`(kubectl 접속 Role, Actions `env`도 이 Role로 클러스터에 접근), `datadog_integration_role_name`, `ecr_repository_urls`.
 
 apply한 관리자 본인도 `aws iam add-user-to-group --user-name <본인> --group-name <team_group_name 값>`으로 그룹에 넣습니다.
 

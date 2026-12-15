@@ -20,14 +20,16 @@
 | 2 | Channels 탭 → **Add channel** → `#<데모 채널>` |
 | 3 | Slack에서 해당 채널에 Datadog 앱 초대 (`/invite @Datadog`) |
 
+같은 Datadog org에 워크스페이스를 여러 개 연결할 수 있습니다. 공유 repo는 **`[mzc]_internal ws` 워크스페이스의 `#mzc_kisv_datadog_dev`** 채널을 씁니다(Slack 관리자가 연결·초대). 알림 대상 문자열(`@slack-<계정>-<채널>`)과 워크스페이스·채널 값은 공유 repo Variables `SLACK_MENTION`·`SLACK_TEAM_ID`·`SLACK_CHANNEL`에만 넣습니다.
+
 ## 2. 모니터·대시보드 반영
 
-모니터와 대시보드는 `env` 태그(`env:demo-<id>`)별로 한 벌의 정의를 씁니다. UI 반영 절차는 [`datadog/README.md`](../../../datadog/README.md)를 따릅니다(여기서 반복하지 않음).
+모니터·대시보드·Workflow는 반영 도구로 만듭니다(공유 repo: Actions `datadog-apply`, 개발 repo: `scripts/datadog-apply.sh`). 절차는 [`datadog/README.md`](../../../datadog/README.md)를 따릅니다(여기서 반복하지 않음).
 
 
 ## 3. Bits AI SRE
 
-모니터 알림이 오면 Bits AI SRE가 자동으로 조사하도록 **Composite 모니터 `[RingDog demo] 결제 장애 (Composite)`에만** 켭니다. API·Terraform으로는 켤 수 없어 UI에서 합니다(2026-10-22 공식 문서 확인).
+모니터 알림이 오면 Bits AI SRE가 자동으로 조사하도록 **Composite 모니터 `[<NAME_PREFIX> {{env.name}}] 결제 장애 (Composite)`에만** 켭니다(개발 `RingDog demo`, 공유 `RingDog share` — 각자 한 번씩, 공유 쪽은 `mzc_tech`로 로그인). API·Terraform으로는 켤 수 없어 UI에서 합니다(2026-10-22 공식 문서 확인).
 
 | 방법 | 경로 |
 |---|---|
