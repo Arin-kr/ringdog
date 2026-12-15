@@ -21,6 +21,7 @@
 
 **비목표**
 - 시나리오 ②(bad deploy, Bits Autonomous Ops) 공유. ②용 파일은 지금처럼 내보내기에서 뺀다.
+- Datadog App Builder 앱(다음 단계, 5.8).
 - Datadog org 분리. **같은 org를 쓴다**(사용자 결정 2026-12-15).
 - 환경 자동 삭제, 사람마다 다른 AWS 계정.
 
@@ -135,6 +136,30 @@
 5. 동시에 개발 env `arin`을 올려 같은 장애 → 개발 쪽만 울림(겹침 없음). 비용·시간상 생략 가능 — 5.2 `check`의 겹침 검사로 대신할지 사용자와 정함.
 6. `demo-down` 후 env-report가 `#mzc_kisv_datadog_dev`에 남은 환경을 알리는지(다음 18:00).
 
+### 5.7 환경 올리기·내리기를 GitHub Actions로 (사용자 결정 2026-12-15)
+
+**왜:** 이번 주(2026-12-18) 안에 팀원에게 인수인계한다. 팀원이 가장 막히기 쉬운 곳이 자기 PC에서 도는 `demo-up/down`(WSL·terraform·AWS 키·사내망 인증서)이고, 실행 로그도 그 PC에만 남는다. 실행을 전부 Actions로 모으면 리뷰·디버깅·인수인계가 한 곳에서 된다. GitHub "Run workflow" 화면이 입력 칸+버튼 역할을 한다.
+
+- 새 워크플로(예: `env.yml`, `workflow_dispatch`): 입력 `env_id`, `action`(`up` | `down` | `list`).
+  - `up`: 동시 환경 수 확인(최대 4) → terraform apply(state key `envs/<id>/…`) → `cd` 실행 → 노드·HPA·트래픽·ALB 확인 → **ALB 주소를 Job Summary에 출력.** 지금 `scripts/demo-up.sh`가 하는 일과 같다.
+  - `down`: 트래픽 끄기 → Ingress(ALB) 삭제 → terraform destroy → 삭제 확인(`demo-down.sh`와 같음).
+  - `list`: 떠 있는 env, owner, 올린 시각을 Job Summary에 표로.
+  - `cd` 호출 방식(재사용 워크플로 `workflow_call` 또는 dispatch)은 빌더가 정한다.
+- 같은 env의 up/down이 겹치지 않게 `concurrency: env-<id>`. terraform state 잠금(DynamoDB)이 CLI와 Actions 사이도 막는다.
+- **인프라용 AWS Role을 따로 둔다** *(내 결정)*: 팀 스택에 repo별 `ringdog-gha-infra-<key>`(VPC·EKS·RDS·MSK·OpenSearch·IAM(IRSA)·Secrets 생성·삭제 권한, state 버킷·잠금 테이블 접근). 기존 배포 Role(`ringdog-gha-deploy-<key>`)은 그대로 좁게 둔다. 신뢰는 둘 다 `refs/heads/main`만. repo Secret `AWS_INFRA_ROLE_ARN` 추가.
+- **owner 태그:** IAM 사용자 대신 `github.actor`(실행한 GitHub 계정)를 `owner` 태그로 남긴다. CLI로 올리면 지금처럼 IAM 사용자 이름.
+- terraform은 Actions 러너에서 그대로 돈다(사내망 인증서·WSL `/mnt/d` 문제 없음). 타임아웃 90분.
+- **기존 CLI(`demo-up/down.sh`)는 대체 경로로 남긴다.** 같은 state를 쓰므로 어느 쪽으로 올려도 다른 쪽으로 내릴 수 있다.
+- 두 repo(개발·공유) 모두 같은 워크플로를 갖는다(Role만 repo별).
+- **팀원 준비가 줄어든다:** 필요한 것은 공유 repo Write 권한, Datadog 계정, Slack 채널뿐. AWS IAM 사용자·WSL 도구는 CLI 대체 경로나 `kubectl` 디버깅을 할 때만 필요(`docs/setup/01` 재구성).
+- 인프라 Role은 권한이 넓으므로 실행 가능한 사람 = 공유 repo Write 권한자로 제한된다(GitHub `workflow_dispatch` 규칙). 팀원 초대·회수가 곧 권한 관리.
+
+**검증(5.6에 추가):** 팀원 시점으로 **브라우저만 써서** `env up`(개발 env가 아닌 이름) → `demo-control inject`(Actions) → Slack 승인 2번 → `env down` → `env list`에서 사라짐 확인.
+
+### 5.8 다음 단계 (이번 범위 밖): Datadog App Builder
+
+모든 실행이 Actions에 있으므로, App Builder 앱은 그 위에 얹는 얇은 화면이 된다(env 목록, up/down, inject/조치 버튼, 실행 상태). 인수인계 문서에 이 설계 메모만 남긴다. App 정의는 API로 반영 가능하므로 Workflow처럼 repo 정의 파일 + 반영 도구로 관리하는 것을 권한다.
+
 ## 6. 공유 쪽 소유자·권한 (사용자 답 2026-12-15)
 
 - **공유 쪽 Datadog 소유 계정 = `mzc_tech`**(공용 admin 계정). 공유 repo의 `DD_API_KEY`·`DD_APP_KEY`는 이 계정의 키이고, 공유 쪽 Workflow는 이 계정 권한으로 실행된다. 개발 repo 키와 섞지 않는다.
@@ -155,4 +180,5 @@
 
 - 2026-12-14 사용자: 팀원 공유는 케이스 ①부터. 공유 repo는 `mzc-isv-group/ringdog-demo`. ① 대처는 수동 + Slack 승인 Workflow 둘 다.
 - 2026-12-15 사용자: 같은 Datadog org. 공유 쪽 Slack은 `[mzc]_internal ws`의 `#mzc_kisv_datadog_dev`, 공유 쪽 알림은 모두 이 채널. 접근안 B. 공유 쪽 소유 계정 `mzc_tech`. GitHub org·Slack 설치 권한은 사용자에게 있음.
+- 2026-12-15 사용자: 이번 주(12-18) 인수인계. 환경 올리기·내리기까지 GitHub Actions로 옮긴다(5.7). App Builder는 다음 단계(5.8).
 - 2026-12-15 빌더 확인 반영(내 결정): ② 개발 모니터 2개도 개발 env로 좁힘, 개발 쪽 좁히기를 공유 쪽 켜기 전에, `adopt`는 태그만 붙이기, 공유 쪽 반영은 공유 repo Actions + Variables.
