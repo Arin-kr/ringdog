@@ -113,3 +113,22 @@ resource "aws_iam_role_policy" "github_deploy" {
   role   = aws_iam_role.github_deploy[each.key].id
   policy = data.aws_iam_policy_document.github_deploy_permissions.json
 }
+
+# repo마다 인프라 Role 1개(ringdog-gha-infra-<key>): GitHub Actions `env` 워크플로가 환경을 올리고(terraform apply)
+# 내린다(destroy). VPC·EKS·RDS·MSK·OpenSearch·IAM을 만들고 지우므로 팀 IAM 그룹과 같은 관리자 권한(데모 범위).
+# 신뢰는 배포 Role과 같다: 자기 repo의 main 브랜치만. 각 repo의 AWS_INFRA_ROLE_ARN Secret에 넣는다.
+# EKS 접근은 ringdog-demo-eks-admin을 assume해서 한다(그 Role은 계정 신뢰라 이 Role도 assume할 수 있다).
+resource "aws_iam_role" "github_infra" {
+  for_each = var.github_repos
+
+  name                 = "ringdog-gha-infra-${each.key}"
+  assume_role_policy   = data.aws_iam_policy_document.github_deploy_trust[each.key].json
+  max_session_duration = 7200 # up(약 40분) + cd 대기
+}
+
+resource "aws_iam_role_policy_attachment" "github_infra_admin" {
+  for_each = var.github_repos
+
+  role       = aws_iam_role.github_infra[each.key].name
+  policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
+}
