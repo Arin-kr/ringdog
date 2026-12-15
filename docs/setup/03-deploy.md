@@ -5,22 +5,35 @@ Datadog Agent를 EKS에 배포합니다. AWS 키 없이 OIDC로 로그인하며,
 DB 접속 정보·Kafka 주소·OpenSearch 주소 등 환경마다 바뀌는 값은 **배포할 때마다 AWS에서 자동 조회**합니다.
 배포 대상은 입력 `env_id`로 정합니다(클러스터 `ringdog-<env_id>`).
 
-## 3-1. GitHub Secrets (최초 1회, repo 관리자)
+## 3-1. GitHub Secrets와 Variables (최초 1회, repo 관리자)
 
 **이미 등록되어 있으므로 팀원은 건너뜁니다.** repo → Settings → Secrets and variables → Actions
 
 | Secret | 값 출처 |
 |---|---|
 | `AWS_ROLE_ARN` | team 스택 output `github_deploy_role_arns`에서 **이 repo용** Role ([2-2](./02-infra.md#2-2-team-스택-계정당-최초-1회-repo-관리자)). repo마다 값이 다름 |
+| `AWS_INFRA_ROLE_ARN` | team 스택 output `github_infra_role_arns`에서 **이 repo용** Role. Actions `env`(환경 올리기·내리기)가 씀 |
 | `DD_API_KEY` | Datadog → Organization Settings → API Keys |
-| `DD_APP_KEY` | Datadog → Organization Settings → Application Keys |
+| `DD_APP_KEY` | Datadog → Organization Settings → Application Keys. 공유 repo는 **`mzc_tech` 계정 소유 키**(자동 대처 Workflow가 이 계정 권한으로 실행됨) |
 | `DD_RUM_APPLICATION_ID` | Datadog → Digital Experience → Manage Applications에서 만든 **브라우저** RUM 애플리케이션 ([4. Datadog 설정](./04-datadog.md#4-2-rum-애플리케이션-최초-1회-repo-관리자)) |
 | `DD_RUM_CLIENT_TOKEN` | 같은 RUM 애플리케이션의 Client Token |
 | `SLACK_WEBHOOK_URL` (선택) | 일일 환경 리포트(`env-report.yml`)를 Slack으로 받을 때만. 없으면 job summary에 남김 |
 
+공유 repo만 **Variables** 탭에 아래 값을 둡니다(Actions `datadog-apply`가 읽음). 값 자체는 문서·커밋에 남기지 않습니다.
+
+| Variable | 값 |
+|---|---|
+| `NAME_PREFIX` | `RingDog share` |
+| `HANDLE_PREFIX` | `ringdog-share` |
+| `ENV_EXCLUDE` | 개발 repo가 쓰는 env_id 목록(쉼표 구분). 개발 쪽 `ENV_INCLUDE`와 같게 유지 |
+| `SLACK_MENTION` | `#mzc_kisv_datadog_dev`의 Datadog 알림 대상 (`@slack-<계정>-<채널>`) |
+| `SLACK_TEAM_ID` | `[mzc]_internal ws` 워크스페이스 ID |
+| `SLACK_CHANNEL` | `#mzc_kisv_datadog_dev` |
+| `DD_SITE` (선택) | 기본 `datadoghq.com` |
+
 ## 3-2. 배포 실행
 
-보통은 직접 실행하지 않습니다. `bash scripts/demo-up.sh <env_id>`가 terraform apply 후 `cd`를 `env_id`로 실행하고 끝까지 지켜봅니다.
+보통은 직접 실행하지 않습니다. Actions **env**(`up`) 또는 `bash scripts/demo-up.sh <env_id>`가 terraform apply 후 `cd`를 `env_id`로 실행하고 끝까지 지켜봅니다.
 `cd.yml`은 `workflow_dispatch`만 지원하며 main push로는 실행되지 않습니다.
 
 수동으로 다시 배포하려면 GitHub → Actions → **cd** → **Run workflow** (브랜치: `main`)에서 **`env_id`를 입력**하고 실행합니다(실행 이름은 `cd <env_id>`).

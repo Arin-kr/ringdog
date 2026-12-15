@@ -1,0 +1,61 @@
+# 공유 repo 전용: 시나리오 ① 모니터·Composite·대시보드·Workflow를 Datadog에 반영한다.
+# 값은 repo Secrets(DD_API_KEY, DD_APP_KEY — mzc_tech 소유 키)와 Variables(NAME_PREFIX 등)에서 온다.
+# 순서: command=check 로 먼저 확인 → command=apply. 개발 repo에서는 실행되지 않는다(로컬 scripts/datadog-apply.sh 사용).
+name: datadog-apply
+run-name: datadog-apply ${{ inputs.command }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      command:
+        description: "check = 겹침 검사·쿼리 검증만, apply = 생성·갱신"
+        type: choice
+        options: [check, apply]
+        default: check
+
+permissions:
+  contents: read
+
+concurrency:
+  group: datadog-apply
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    if: github.repository == 'mzc-isv-group/ringdog-demo'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RINGDOG_PROFILE: share
+      NAME_PREFIX: ${{ vars.NAME_PREFIX }}
+      HANDLE_PREFIX: ${{ vars.HANDLE_PREFIX }}
+      ENV_INCLUDE: ""
+      ENV_EXCLUDE: ${{ vars.ENV_EXCLUDE }}
+      SLACK_MENTION: ${{ vars.SLACK_MENTION }}
+      SLACK_TEAM_ID: ${{ vars.SLACK_TEAM_ID }}
+      SLACK_CHANNEL: ${{ vars.SLACK_CHANNEL }}
+      GITHUB_REPO: ${{ github.repository }}
+      DD_SITE: ${{ vars.DD_SITE || 'datadoghq.com' }}
+      DD_API_KEY: ${{ secrets.DD_API_KEY }}
+      DD_APP_KEY: ${{ secrets.DD_APP_KEY }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check (겹침 검사 + 쿼리 검증)
+        run: |
+          set -o pipefail
+          echo '## datadog-apply check' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          bash scripts/datadog-apply.sh check --live 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Apply
+        if: inputs.command == 'apply'
+        run: |
+          set -o pipefail
+          echo '## datadog-apply apply' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          bash scripts/datadog-apply.sh apply 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          echo '처음 반영했다면 mzc_tech 로 로그인해 Composite 모니터의 Bits AI SRE 자동 조사를 켜세요.' >> "$GITHUB_STEP_SUMMARY"

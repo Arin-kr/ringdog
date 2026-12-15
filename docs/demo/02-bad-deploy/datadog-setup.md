@@ -94,7 +94,7 @@ Bits가 롤백을 제안하지 않을 때 씁니다. 시나리오 ① 자동 대
 
 ```bash
 # WSL
-source ~/.ringdog-workflows.env && bash scripts/datadog-workflows.sh apply
+set -a; source ~/.ringdog-datadog.dev.env; set +a && bash scripts/datadog-apply.sh apply
 # 출력에 "모니터 연결 없음(수동 실행): ringdog backend-api 롤백 (예비)"
 ```
 
@@ -102,7 +102,7 @@ source ~/.ringdog-workflows.env && bash scripts/datadog-workflows.sh apply
 
 | 단계 | 내용 |
 |---|---|
-| 허용 환경 검사 | `WORKFLOW_ENVS`에 없는 env면 "롤백 대상 아님"만 보내고 끝 |
+| 허용 환경 검사 | 개발 프로필 `ENV_INCLUDE`에 없는 env면 "롤백 대상 아님"만 보내고 끝 |
 | 현재 상태 → 승인 | "현재 checkout 에러율 N%(최근 5분), checkout p95 …. backend-api를 1.0.0으로 롤백할까요?" [1.0.0으로 롤백] [무시], 30분 |
 | 롤백 | GitHub Actions `demo-deploy`(env_id, version=1.0.0) |
 | 보고 | 3분 뒤 에러율·p95(최근 2분) + Bits AI 조사 링크 |

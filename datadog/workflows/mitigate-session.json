@@ -1,9 +1,9 @@
 {
-  "name": "ringdog 배치 세션 종료",
-  "description": "시나리오 ① 원인 ②: 승인 → 배치 세션 종료 + 안전 모드 재실행 → 보고. repo 정의 파일(datadog/workflows)에서 scripts/datadog-workflows.sh apply로 반영. 화면에서 고치지 말 것.",
+  "name": "<HANDLE_PREFIX> 배치 세션 종료",
+  "description": "시나리오 ① 원인 ②: 승인 → 배치 세션 종료 + 안전 모드 재실행 → 보고. repo 정의 파일(datadog/workflows)에서 scripts/datadog-apply.sh apply로 반영. 화면에서 고치지 말 것.",
   "published": true,
   "spec": {
-    "handle": "ringdog-mitigate-session",
+    "handle": "<HANDLE_PREFIX>-mitigate-session",
     "inputSchema": {
       "parameters": [
         {
@@ -27,7 +27,7 @@
         "parameters": [
           {
             "name": "script",
-            "value": "const raw = String($.Trigger.env_name || '');\nconst allowed = '<WORKFLOW_ENVS>'.split(',');\nconst id = raw.startsWith('demo-') ? raw.slice(5) : '';\nlet reason = '';\nif (!/^[a-z][a-z0-9]{1,11}$/.test(id) || id === 'demo') reason = 'env_name 형식이 demo-<env_id>가 아님';\nelse if (!allowed.includes(id)) reason = '허용 목록(WORKFLOW_ENVS)에 없는 환경';\n// 쿼리는 여기서 완성한다: 태그 중괄호 안에 Workflow 템플릿을 넣으면 치환되지 않는다\nreturn { env_id: id, env_name: raw, allowed: reason === '' ? 'yes' : 'no', reason: reason,\n  q_blocking: 'max:ringdog.db.blocking_sessions{env:demo-' + id + '}',\n  q_blocking_age: 'max:ringdog.db.blocking_age_seconds{env:demo-' + id + '}',\n  q_checkout_p95: 'p95:trace.express.request{env:demo-' + id + ',service:ringdog-backend-api,resource_name:post_/api/orders/checkout}' };"
+            "value": "const raw = String($.Trigger.env_name || '');\nconst allowed = '<WORKFLOW_ENVS>'.split(',');\nconst id = raw.startsWith('demo-') ? raw.slice(5) : '';\nlet reason = '';\nif (!/^[a-z][a-z0-9]{1,11}$/.test(id) || id === 'demo') reason = 'env_name 형식이 demo-<env_id>가 아님';\nelse if (allowed[0] !== '*' && !allowed.includes(id)) reason = '허용 목록(WORKFLOW_ENVS)에 없는 환경';\n// 쿼리는 여기서 완성한다: 태그 중괄호 안에 Workflow 템플릿을 넣으면 치환되지 않는다\nreturn { env_id: id, env_name: raw, allowed: reason === '' ? 'yes' : 'no', reason: reason,\n  q_blocking: 'max:ringdog.db.blocking_sessions{env:demo-' + id + '}',\n  q_blocking_age: 'max:ringdog.db.blocking_age_seconds{env:demo-' + id + '}',\n  q_checkout_p95: 'p95:trace.express.request{env:demo-' + id + ',service:ringdog-backend-api,resource_name:post_/api/orders/checkout}' };"
           }
         ],
         "outboundEdges": [

@@ -8,7 +8,7 @@ RingDog repo만으로 **내 환경 구축 → 서비스 배포 → Datadog 데�
 | 단계 | 문서 | 내용 | 소요 |
 |---|---|---|---|
 | 1 | [사전 준비](./setup/01-prerequisites.md) | 계정·권한 요청, 로컬 도구 설치 | 최초 1회 |
-| 2 | [인프라 구축](./setup/02-infra.md) | `demo-up.sh <env_id>`로 내 환경 생성 / `demo-down.sh`로 삭제 (관리자: team 스택) | 약 30~40분 |
+| 2 | [인프라 구축](./setup/02-infra.md) | Actions **env**(`up`/`down`/`list`) 또는 `demo-up.sh <env_id>`·`demo-down.sh`로 내 환경 생성·삭제 (관리자: team 스택) | 약 30~40분 |
 | 3 | [서비스 배포](./setup/03-deploy.md) | `env_id`로 GitHub Actions 배포 (demo-up이 실행) | 약 15분 |
 | 4 | [Datadog 설정](./setup/04-datadog.md) | 키, RUM 애플리케이션, Slack, MCP | 최초 1회 |
 | 5 | [데모 시나리오](./demo/README.md) | 시나리오별 대본, 체크리스트, 리셋 절차 | 시나리오별 |

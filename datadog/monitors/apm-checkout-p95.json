@@ -1,9 +1,11 @@
 {
-  "name": "[RingDog demo {{env.name}}] APM checkout p95",
+  "name": "[<NAME_PREFIX> {{env.name}}] APM checkout p95",
   "type": "query alert",
-  "query": "percentile(last_5m):p95:trace.express.request{env:demo-*,service:ringdog-backend-api,resource_name:post_/api/orders/checkout} by {env} > 3",
-  "message": "[{{env.name}}] `POST /api/orders/checkout` p95가 {{value}}초로 3초를 넘었습니다 (평시 약 0.03초).\n시나리오 ① 서버 신호 — Composite `[RingDog demo] 결제 장애`의 한쪽 조건입니다.",
+  "query": "percentile(last_5m):p95:trace.express.request{<ENV_METRIC_FILTER>,service:ringdog-backend-api,resource_name:post_/api/orders/checkout} by {env} > 3",
+  "message": "[{{env.name}}] `POST /api/orders/checkout` p95가 {{value}}초로 3초를 넘었습니다 (평시 약 0.03초).\n시나리오 ① 서버 신호 — Composite `[<NAME_PREFIX>] 결제 장애`의 한쪽 조건입니다.",
   "tags": [
+    "ringdog_profile:<PROFILE>",
+    "ringdog_def:apm-checkout-p95",
     "project:ringdog",
     "scenario:01-flash-sale-db"
   ],

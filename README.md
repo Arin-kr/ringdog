@@ -166,7 +166,7 @@ pnpm dev                      # 전체 앱 동시 기동 (frontend:3000, backend
 팀원마다 자기 `env_id`로 환경을 따로 올립니다(동시 최대 4개). 인프라 구축부터 서비스 배포, 데모 시연까지의 전체 절차는 [`docs/README.md`](./docs/README.md)에서 순서대로 따라가면 됩니다.
 
 1. [사전 준비](./docs/setup/01-prerequisites.md) — 계정·권한·로컬 도구
-2. [인프라 구축](./docs/setup/02-infra.md) — 관리자: `bootstrap`·`team` 1회, 팀원: `bash scripts/demo-up.sh <env_id>`
+2. [인프라 구축](./docs/setup/02-infra.md) — 관리자: `bootstrap`·`team` 1회, 팀원: Actions **env**(`up`/`down`), CLI `bash scripts/demo-up.sh <env_id>`는 대체 경로
 3. [서비스 배포](./docs/setup/03-deploy.md) — GitHub Actions `cd.yml`을 `env_id`로 실행 (demo-up이 호출, Datadog Agent 포함)
 4. [Datadog 설정](./docs/setup/04-datadog.md) — 키, RUM 애플리케이션, Slack
 5. [데모 시나리오](./docs/demo/README.md)

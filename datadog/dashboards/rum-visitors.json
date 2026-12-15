@@ -1,5 +1,5 @@
 {
-  "title": "[RingDog demo] RUM 대고객 서비스 방문자",
+  "title": "[<NAME_PREFIX>] RUM 대고객 서비스 방문자",
   "description": "RUM 기반 방문자 수 카운팅. 실 방문자 = 봇·자동화 브라우저(헤드리스 브라우저) 제외. 회원/비로그인 구분은 로그인 시 RUM setUser 기준. 카운팅 기준은 맨 아래 노트. 정의: repo datadog/dashboards/rum-visitors.json",
   "layout_type": "ordered",
   "widgets": [

@@ -1,9 +1,9 @@
 {
-  "name": "ringdog backend-api 롤백 (예비)",
+  "name": "<HANDLE_PREFIX> backend-api 롤백 (예비)",
   "description": "시나리오 ② 예비 롤백: Bits가 롤백을 제안하지 않을 때 env_name=demo-<id>로 수동 실행. 승인 → demo-deploy 1.0.0 → 3분 뒤 에러율 보고. 모니터 미연결. repo 정의 파일로만 반영(화면에서 고치지 말 것).",
   "published": true,
   "spec": {
-    "handle": "ringdog-rollback-backend-api",
+    "handle": "<HANDLE_PREFIX>-rollback-backend-api",
     "inputSchema": {
       "parameters": [
         {
@@ -27,7 +27,7 @@
         "parameters": [
           {
             "name": "script",
-            "value": "const raw = String($.Trigger.env_name || '');\nconst allowed = '<WORKFLOW_ENVS>'.split(',');\nconst id = raw.startsWith('demo-') ? raw.slice(5) : '';\nlet reason = '';\nif (!/^[a-z][a-z0-9]{1,11}$/.test(id) || id === 'demo') reason = 'env_name 형식이 demo-<env_id>가 아님';\nelse if (!allowed.includes(id)) reason = '허용 목록(WORKFLOW_ENVS)에 없는 환경';\n// 쿼리는 여기서 완성한다: 태그 중괄호 안에 Workflow 템플릿을 넣으면 치환되지 않는다\n// 에러율 = checkout 에러율 모니터(datadog/monitors/checkout-error-rate.json)와 같은 메트릭·resource\nconst scope = '{env:demo-' + id + ',service:ringdog-backend-api,resource_name:post_/api/orders/checkout}';\nreturn { env_id: id, env_name: raw, allowed: reason === '' ? 'yes' : 'no', reason: reason,\n  q_errors: 'default_zero(sum:trace.express.request.errors' + scope + '.as_count())',\n  q_hits: 'sum:trace.express.request.hits' + scope + '.as_count()',\n  q_checkout_p95: 'p95:trace.express.request' + scope };"
+            "value": "const raw = String($.Trigger.env_name || '');\nconst allowed = '<WORKFLOW_ENVS>'.split(',');\nconst id = raw.startsWith('demo-') ? raw.slice(5) : '';\nlet reason = '';\nif (!/^[a-z][a-z0-9]{1,11}$/.test(id) || id === 'demo') reason = 'env_name 형식이 demo-<env_id>가 아님';\nelse if (allowed[0] !== '*' && !allowed.includes(id)) reason = '허용 목록(WORKFLOW_ENVS)에 없는 환경';\n// 쿼리는 여기서 완성한다: 태그 중괄호 안에 Workflow 템플릿을 넣으면 치환되지 않는다\n// 에러율 = checkout 에러율 모니터(datadog/monitors/checkout-error-rate.json)와 같은 메트릭·resource\nconst scope = '{env:demo-' + id + ',service:ringdog-backend-api,resource_name:post_/api/orders/checkout}';\nreturn { env_id: id, env_name: raw, allowed: reason === '' ? 'yes' : 'no', reason: reason,\n  q_errors: 'default_zero(sum:trace.express.request.errors' + scope + '.as_count())',\n  q_hits: 'sum:trace.express.request.hits' + scope + '.as_count()',\n  q_checkout_p95: 'p95:trace.express.request' + scope };"
           }
         ],
         "outboundEdges": [

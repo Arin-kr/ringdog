@@ -208,6 +208,15 @@ aws() { echo "aws $*" >>"$LOG"; }
 ( set_env_id arin; : >"$LOG"; sync_tf )
 check "init에 backend key" logged "terraform -chdir=$HOME/tf-work-ringdog/arin/infra/terraform/envs/demo init -input=false -reconfigure -backend-config=key=envs/arin/terraform.tfstate"
 
+echo "== require_tools (GitHub Actions env 워크플로)"
+gh() { echo "gh $*" >>"$LOG"; [ "$1 $2" = "auth status" ] && return 1; return 0; }
+( unset GITHUB_ACTIONS; require_tools ) >/dev/null 2>&1
+check "로컬: gh 로그인 안 됐으면 실패" test $? -ne 0
+( GITHUB_ACTIONS=true GH_TOKEN=x require_tools ) >/dev/null 2>&1
+check "Actions: GH_TOKEN 있으면 gh auth status 없이 통과" test $? -eq 0
+( GITHUB_ACTIONS=true; unset GH_TOKEN; require_tools ) >/dev/null 2>&1
+check "Actions: GH_TOKEN 없으면 실패" test $? -ne 0
+
 echo
 echo "통과 $PASS, 실패 $FAILED"
 [ "$FAILED" -eq 0 ]

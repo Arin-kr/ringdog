@@ -18,6 +18,7 @@ docs/architecture.md
 docs/setup/
 docs/demo/README.md
 docs/demo/01-flash-sale-db/
+docs/HANDOFF.md
 package.json
 pnpm-lock.yaml
 pnpm-workspace.yaml
@@ -28,18 +29,13 @@ README.md
 
 # --- 제외 ---
 !apps/android-app/
-# 개발 전용 문서(Datadog 작업 흐름 메모)
-!docs/demo/01-flash-sale-db/datadog-workflow.md
 # 내보내기 도구 자체는 개발 repo에만 둔다
 !scripts/export-share.sh
 !scripts/share-manifest.txt
 !scripts/tests/export-share-test.sh
-# 자동 대처 Workflow 정의·반영 도구 (개인 Slack·GitHub 연결 전제, 개발 repo 전용)
-!datadog/workflows/
-!scripts/datadog-workflows.sh
-!scripts/datadog_workflows.py
-!scripts/tests/datadog-workflows-test.sh
-!scripts/tests/test_datadog_workflows.py
+# 시나리오 ① 자동 대처 Workflow·반영 도구(datadog_apply.py, datadog-apply.yml)·env 워크플로는 내보낸다 (2026-12-15).
+# 공유 repo는 share 프로필(Variables)로 자기 모니터·Workflow만 만든다. 시나리오 ② 예비 롤백만 뺀다.
+!datadog/workflows/rollback-backend-api.json
 !scripts/tests/rollback-summarize-test.js
 # 시나리오 ② 전용 (배포 후 결제 에러 급증 — 개발 repo 전용)
 !.github/workflows/demo-deploy.yml

@@ -1,5 +1,5 @@
 {
-  "title": "[RingDog demo] 01 타임세일 DB 병목",
+  "title": "[<NAME_PREFIX>] 01 타임세일 DB 병목",
   "description": "시나리오 ① 타임세일 트래픽 폭주 → DB 병목. 세로 점선 이벤트 = Kubernetes Job(inventory-batch) 생성·종료. 정의: repo datadog/dashboards/demo-flash-sale-db.json",
   "layout_type": "ordered",
   "widgets": [
