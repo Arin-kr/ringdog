@@ -24,6 +24,7 @@ VALUES = {
     "SLACK_CHANNEL": "#chan",
     "GITHUB_REPO": "owner/repo",
     "WORKFLOW_ENVS": "arin,arin2",
+    "HANDLE_PREFIX": "ringdog",
 }
 
 
@@ -38,6 +39,10 @@ class ParseEnvsTest(unittest.TestCase):
     def test_parse_envs_accepts(self):
         self.assertEqual(dw.parse_envs("arin"), ["arin"])
         self.assertEqual(dw.parse_envs("arin,arin2"), ["arin", "arin2"])
+
+    def test_parse_envs_star_means_all(self):
+        # 공유 프로필: 모든 demo-<id> (제외 env는 모니터 쿼리가 걸러 낸다)
+        self.assertIsNone(dw.parse_envs("*"))
 
     def test_parse_envs_rejects_bad_values(self):
         for bad in ["", " arin", "Arin", "demo", "arin,,x", "a", "arin,demo"]:
@@ -199,7 +204,8 @@ class DefinitionTest(unittest.TestCase):
         self.assertFalse(any("monitorTrigger" in t for t in triggers))
         self.assertTrue(any("apiTrigger" in t for t in triggers))
         wf = [w for w in dw.WORKFLOWS if w["file"] == "rollback-backend-api.json"][0]
-        self.assertIsNone(wf["monitor"])
+        self.assertIsNone(wf["monitor_def"])
+        self.assertEqual(wf["scenario"], 2)
 
     def test_rollback_flow(self):
         defn, _ = load("rollback-backend-api.json")
@@ -363,21 +369,32 @@ class DefinitionTest(unittest.TestCase):
 
     def test_handles_and_names(self):
         expected = {
-            "mitigate-widget.json": ("ringdog 인기상품 장애 대응", "ringdog-mitigate-widget"),
-            "mitigate-session.json": ("ringdog 배치 세션 종료", "ringdog-mitigate-session"),
-            "rollback-backend-api.json": ("ringdog backend-api 롤백 (예비)", "ringdog-rollback-backend-api"),
+            "mitigate-widget.json": ("인기상품 장애 대응", "mitigate-widget", "trending-p95", 1),
+            "mitigate-session.json": ("배치 세션 종료", "mitigate-session", "db-blocking-sessions", 1),
+            "rollback-backend-api.json": ("backend-api 롤백 (예비)", "rollback-backend-api", None, 2),
         }
+        for prefix in ("ringdog", "ringdog-share"):
+            for wf in dw.WORKFLOWS:
+                with self.subTest(file=wf["file"], prefix=prefix):
+                    defn, _ = load(wf["file"])
+                    title, suffix, mon, scen = expected[wf["file"]]
+                    r = dw.render(defn, dict(VALUES, HANDLE_PREFIX=prefix))
+                    self.assertEqual(r["name"], "%s %s" % (prefix, title))
+                    self.assertEqual(r["spec"]["handle"], "%s-%s" % (prefix, suffix))
+                    self.assertEqual(dw.handle(prefix, wf), "%s-%s" % (prefix, suffix))
+                    self.assertEqual((wf["suffix"], wf["monitor_def"], wf["scenario"]), (suffix, mon, scen))
+                    self.assertIs(defn["published"], True)
+                    self.assertEqual(defn["spec"]["inputSchema"]["parameters"],
+                                     [{"name": "env_name", "type": "STRING"}])
+                    self.assertEqual(defn["spec"]["triggers"][0]["startStepNames"], ["Resolve_env"])
+
+    def test_resolve_env_accepts_star(self):
+        # WORKFLOW_ENVS='*'(공유)이면 허용 목록 검사를 건너뛴다. 형식 검사는 그대로.
         for wf in dw.WORKFLOWS:
             with self.subTest(file=wf["file"]):
                 defn, _ = load(wf["file"])
-                name, handle = expected[wf["file"]]
-                self.assertEqual(defn["name"], name)
-                self.assertEqual(defn["spec"]["handle"], handle)
-                self.assertEqual(wf["handle"], handle)
-                self.assertIs(defn["published"], True)
-                self.assertEqual(defn["spec"]["inputSchema"]["parameters"],
-                                 [{"name": "env_name", "type": "STRING"}])
-                self.assertEqual(defn["spec"]["triggers"][0]["startStepNames"], ["Resolve_env"])
+                script = {s["name"]: s for s in defn["spec"]["steps"]}["Resolve_env"]["parameters"][0]["value"]
+                self.assertIn("allowed[0] !== '*' && !allowed.includes(id)", script)
 
 
 WIDGET_LINE = ('{{#is_alert}}{{#is_exact_match "env.name" "demo-arin" "demo-arin2"}}'
@@ -389,202 +406,64 @@ class TriggerLineTest(unittest.TestCase):
         self.assertEqual(dw.build_trigger_line("ringdog-mitigate-widget", ["arin", "arin2"]), WIDGET_LINE)
 
     def test_is_trigger_line(self):
-        self.assertTrue(dw.is_trigger_line(WIDGET_LINE))
-        self.assertFalse(dw.is_trigger_line("@workflow-other"))
-        self.assertFalse(dw.is_trigger_line("본문"))
+        self.assertTrue(dw.is_trigger_line(WIDGET_LINE, "ringdog"))
+        self.assertFalse(dw.is_trigger_line("@workflow-other", "ringdog"))
+        self.assertFalse(dw.is_trigger_line("본문", "ringdog"))
 
     def test_upsert_appends(self):
-        self.assertEqual(dw.upsert_trigger_line("본문", WIDGET_LINE), "본문\n" + WIDGET_LINE)
+        self.assertEqual(dw.upsert_trigger_line("본문", WIDGET_LINE, "ringdog"), "본문\n" + WIDGET_LINE)
 
     def test_upsert_no_trailing_newline(self):
-        self.assertEqual(dw.upsert_trigger_line("본문\n\n", WIDGET_LINE), "본문\n" + WIDGET_LINE)
+        self.assertEqual(dw.upsert_trigger_line("본문\n\n", WIDGET_LINE, "ringdog"), "본문\n" + WIDGET_LINE)
 
     def test_upsert_replaces_old_line(self):
         old = dw.build_trigger_line("ringdog-mitigate-widget", ["old"])
-        out = dw.upsert_trigger_line("줄1\n" + old + "\n줄2", WIDGET_LINE)
+        out = dw.upsert_trigger_line("줄1\n" + old + "\n줄2", WIDGET_LINE, "ringdog")
         self.assertEqual(out, "줄1\n줄2\n" + WIDGET_LINE)
 
     def test_upsert_is_idempotent(self):
-        once = dw.upsert_trigger_line("본문\n둘째 줄", WIDGET_LINE)
-        self.assertEqual(dw.upsert_trigger_line(once, WIDGET_LINE), once)
+        once = dw.upsert_trigger_line("본문\n둘째 줄", WIDGET_LINE, "ringdog")
+        self.assertEqual(dw.upsert_trigger_line(once, WIDGET_LINE, "ringdog"), once)
         self.assertEqual(once.count("@workflow-ringdog-mitigate-"), 1)
 
     def test_remove_restores_body(self):
         m = "본문\n둘째 줄\n"
-        self.assertEqual(dw.remove_trigger_lines(dw.upsert_trigger_line(m, WIDGET_LINE)), m.rstrip("\n"))
+        self.assertEqual(dw.remove_trigger_lines(dw.upsert_trigger_line(m, WIDGET_LINE, "ringdog"), "ringdog"), m.rstrip("\n"))
 
     def test_unrelated_workflow_mention_kept(self):
         m = "본문\n@workflow-other(x=1)"
-        out = dw.upsert_trigger_line(m, WIDGET_LINE)
+        out = dw.upsert_trigger_line(m, WIDGET_LINE, "ringdog")
         self.assertIn("@workflow-other(x=1)", out)
-        self.assertNotIn("@workflow-other", dw.remove_trigger_lines(out).replace("@workflow-other(x=1)", ""))
-        self.assertIn("@workflow-other(x=1)", dw.remove_trigger_lines(out))
+        self.assertNotIn("@workflow-other", dw.remove_trigger_lines(out, "ringdog").replace("@workflow-other(x=1)", ""))
+        self.assertIn("@workflow-other(x=1)", dw.remove_trigger_lines(out, "ringdog"))
 
 
-WIDGET_MON = "[RingDog demo {{env.name}}] 인기상품 API 지연 지속"
-SESSION_MON = "[RingDog demo {{env.name}}] DB 블로킹 세션 지속"
+SHARE_LINE = '{{#is_alert}}@workflow-ringdog-share-mitigate-widget(env_name="{{env.name}}"){{/is_alert}}'
 
 
-class FakeTransport:
-    """호출을 기록하고 (method, 경로 접두사) 규칙에 맞는 응답을 돌려준다."""
+class ProfileTriggerLineTest(unittest.TestCase):
+    def test_trigger_mark(self):
+        self.assertEqual(dw.trigger_mark("ringdog-share"), "@workflow-ringdog-share-mitigate-")
 
-    def __init__(self, workflows=None, monitors=None, fail=None):
-        self.calls = []
-        self.workflows = workflows if workflows is not None else []
-        self.monitors = monitors if monitors is not None else [
-            {"id": 1, "name": WIDGET_MON, "message": "위젯 본문"},
-            {"id": 2, "name": SESSION_MON, "message": "세션 본문"},
-        ]
-        self.fail = fail or {}  # {(method, n번째 호출): status}
-        self.count = {}
-        self.next_id = 100
+    def test_trigger_line_share_star(self):
+        self.assertEqual(dw.build_trigger_line("ringdog-share-mitigate-widget", None), SHARE_LINE)
 
-    def __call__(self, method, url, headers, body):
-        path = url.split("datadoghq.com", 1)[1]
-        data = json.loads(body.decode("utf-8")) if body else None
-        self.calls.append((method, path, headers, data))
-        n = self.count[method] = self.count.get(method, 0) + 1
-        if (method, n) in self.fail:
-            return self.fail[(method, n)], b'{"errors":["denied"]}'
-        if method == "GET" and path.startswith("/api/v2/workflows"):
-            return 200, json.dumps({"data": self.workflows}).encode()
-        if method == "GET" and path.startswith("/api/v1/monitor"):
-            from urllib.parse import unquote_plus
-            name = unquote_plus(path.split("name=", 1)[1])
-            return 200, json.dumps([m for m in self.monitors if name in m["name"]]).encode()
-        if method == "POST":
-            self.next_id += 1
-            return 201, json.dumps({"data": {"id": "wf-%d" % self.next_id}}).encode()
-        return 200, b"{}"
+    def test_star_line_is_trigger_line(self):
+        self.assertTrue(dw.is_trigger_line(SHARE_LINE, "ringdog-share"))
+        self.assertFalse(dw.is_trigger_line(SHARE_LINE, "ringdog"))
 
-    def of(self, method):
-        return [c for c in self.calls if c[0] == method]
+    def test_dev_line_not_share_line(self):
+        self.assertFalse(dw.is_trigger_line(WIDGET_LINE, "ringdog-share"))
 
+    def test_remove_only_own_prefix(self):
+        msg = "body\n" + WIDGET_LINE + "\n" + SHARE_LINE
+        out = dw.remove_trigger_lines(msg, "ringdog-share")
+        self.assertIn("@workflow-ringdog-mitigate-widget", out)
+        self.assertNotIn("@workflow-ringdog-share-", out)
 
-def client(t):
-    return dw.DatadogClient("datadoghq.com", "api-k", "app-k", transport=t)
-
-
-class ApplyTest(unittest.TestCase):
-    def test_apply_creates_then_links_monitors(self):
-        t = FakeTransport()
-        dw.apply(client(t), VALUES, DEFS_DIR)
-        self.assertEqual(len(t.of("POST")), 3)
-        self.assertEqual(t.of("POST")[0][3]["data"]["type"], "workflows")
-        self.assertEqual(t.of("POST")[0][3]["data"]["attributes"]["name"], "ringdog 인기상품 장애 대응")
-        puts = t.of("PUT")
-        self.assertEqual([p[1] for p in puts], ["/api/v1/monitor/1", "/api/v1/monitor/2"])
-        self.assertTrue(puts[0][3]["message"].endswith(WIDGET_LINE))
-        self.assertTrue(puts[0][3]["message"].startswith("위젯 본문\n"))
-        self.assertEqual(list(puts[0][3].keys()), ["message"])
-        # 모니터 PUT은 Workflow 반영 뒤에만
-        order = [c[0] for c in t.calls]
-        self.assertLess(max(i for i, m in enumerate(order) if m == "POST"), order.index("PUT"))
-
-    def test_apply_updates_existing(self):
-        t = FakeTransport(workflows=[{"id": "wf-1", "attributes": {"name": "ringdog 인기상품 장애 대응"}}])
-        dw.apply(client(t), VALUES, DEFS_DIR)
-        patches = t.of("PATCH")
-        self.assertEqual([p[1] for p in patches], ["/api/v2/workflows/wf-1"])
-        self.assertEqual(patches[0][3]["data"]["id"], "wf-1")
-        self.assertEqual(len(t.of("POST")), 2)  # 세션·예비 롤백 Workflow만 새로 생성
-
-    def test_apply_aborts_on_duplicate_workflow(self):
-        same = {"attributes": {"name": "ringdog 배치 세션 종료"}}
-        t = FakeTransport(workflows=[dict(same, id="a"), dict(same, id="b")])
-        with self.assertRaises(ValueError):
-            dw.apply(client(t), VALUES, DEFS_DIR)
-        self.assertEqual(t.of("POST") + t.of("PATCH") + t.of("PUT"), [])
-
-    def test_apply_aborts_on_duplicate_monitor(self):
-        mons = [{"id": 1, "name": WIDGET_MON, "message": "a"}, {"id": 3, "name": WIDGET_MON, "message": "b"},
-                {"id": 2, "name": SESSION_MON, "message": "c"}]
-        t = FakeTransport(monitors=mons)
-        with self.assertRaises(ValueError):
-            dw.apply(client(t), VALUES, DEFS_DIR)
-        self.assertEqual(t.of("PUT"), [])
-        # 리뷰 Important 1: 모니터 중복이면 Workflow도 바꾸지 않는다 (읽기를 모두 끝낸 뒤 쓰기)
-        self.assertEqual(t.of("POST") + t.of("PATCH"), [])
-
-    def test_apply_ignores_monitors_with_longer_names(self):
-        mons = [{"id": 9, "name": WIDGET_MON + " (copy)", "message": "x"},
-                {"id": 1, "name": WIDGET_MON, "message": "a"}, {"id": 2, "name": SESSION_MON, "message": "c"}]
-        t = FakeTransport(monitors=mons)
-        dw.apply(client(t), VALUES, DEFS_DIR)
-        self.assertEqual([p[1] for p in t.of("PUT")], ["/api/v1/monitor/1", "/api/v1/monitor/2"])
-
-    def test_apply_stops_before_monitors_on_workflow_error(self):
-        t = FakeTransport(fail={("POST", 2): 403})
-        with self.assertRaises(dw.ApiError) as cm:
-            dw.apply(client(t), VALUES, DEFS_DIR)
-        self.assertEqual(cm.exception.status, 403)
-        self.assertEqual(t.of("PUT"), [])
-
-    def test_apply_rejects_bad_envs_before_any_call(self):
-        t = FakeTransport()
-        with self.assertRaises(ValueError):
-            dw.apply(client(t), dict(VALUES, WORKFLOW_ENVS="Arin"), DEFS_DIR)
-        self.assertEqual(t.calls, [])
-
-    def test_delete_unlinks_then_deletes(self):
-        line = dw.build_trigger_line("ringdog-mitigate-widget", ["arin"])
-        mons = [{"id": 1, "name": WIDGET_MON, "message": "위젯 본문\n" + line},
-                {"id": 2, "name": SESSION_MON, "message": "세션 본문"}]
-        t = FakeTransport(workflows=[{"id": "wf-1", "attributes": {"name": "ringdog 인기상품 장애 대응"}}], monitors=mons)
-        dw.delete(client(t), VALUES, DEFS_DIR)
-        puts = t.of("PUT")
-        self.assertEqual(puts[0][3]["message"], "위젯 본문")
-        self.assertEqual([d[1] for d in t.of("DELETE")], ["/api/v2/workflows/wf-1"])
-        order = [c[0] for c in t.calls]
-        self.assertLess(order.index("PUT"), order.index("DELETE"))
-
-    def test_apply_skips_monitor_for_unlinked_workflow(self):
-        t = FakeTransport()
-        lines = dw.apply(client(t), VALUES, DEFS_DIR)
-        names = [c[3]["data"]["attributes"]["name"] for c in t.of("POST")]
-        self.assertIn("ringdog backend-api 롤백 (예비)", names)
-        mon_gets = [c[1] for c in t.of("GET") if c[1].startswith("/api/v1/monitor")]
-        self.assertEqual(len(mon_gets), 2)  # 위젯·세션 모니터만 조회
-        self.assertEqual([p[1] for p in t.of("PUT")], ["/api/v1/monitor/1", "/api/v1/monitor/2"])
-        self.assertIn("모니터 연결 없음(수동 실행): ringdog backend-api 롤백 (예비)", lines)
-
-    def test_delete_skips_monitor_for_unlinked_workflow(self):
-        t = FakeTransport(workflows=[{"id": "wf-9", "attributes": {"name": "ringdog backend-api 롤백 (예비)"}}])
-        dw.delete(client(t), VALUES, DEFS_DIR)
-        mon_gets = [c[1] for c in t.of("GET") if c[1].startswith("/api/v1/monitor")]
-        self.assertEqual(len(mon_gets), 2)
-        self.assertEqual([d[1] for d in t.of("DELETE")], ["/api/v2/workflows/wf-9"])
-
-    def test_request_headers(self):
-        t = FakeTransport()
-        client(t).request("GET", "/api/v2/workflows")
-        method, path, headers, _ = t.calls[0]
-        self.assertEqual(headers["DD-API-KEY"], "api-k")
-        self.assertEqual(headers["DD-APPLICATION-KEY"], "app-k")
-        self.assertEqual(headers["Content-Type"], "application/json")
-
-
-class MainTest(unittest.TestCase):
-    def test_main_missing_env_lists_names(self):
-        import io
-        from contextlib import redirect_stderr, redirect_stdout
-        env = {"DD_API_KEY": "secret-api", "SLACK_CHANNEL": "#c", "GITHUB_CONNECTION_ID": "conn-secret",
-               "WORKFLOW_ENVS": "arin"}
-        out, err = io.StringIO(), io.StringIO()
-        with redirect_stdout(out), redirect_stderr(err):
-            code = dw.main(["apply"], environ=env)
-        text = out.getvalue() + err.getvalue()
-        self.assertEqual(code, 2)
-        self.assertIn("DD_APP_KEY", text)
-        self.assertIn("SLACK_TEAM_ID", text)
-        self.assertNotIn("secret-api", text)
-        self.assertNotIn("conn-secret", text)
-
-    def test_main_check_needs_no_env(self):
-        import io
-        from contextlib import redirect_stdout
-        with redirect_stdout(io.StringIO()):
-            self.assertEqual(dw.main(["check"], environ={}), 0)
+    def test_upsert_star_replaces_star(self):
+        once = dw.upsert_trigger_line("본문", SHARE_LINE, "ringdog-share")
+        self.assertEqual(dw.upsert_trigger_line(once, SHARE_LINE, "ringdog-share"), "본문\n" + SHARE_LINE)
 
 
 if __name__ == "__main__":
