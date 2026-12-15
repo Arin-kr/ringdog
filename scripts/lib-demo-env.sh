@@ -46,7 +46,12 @@ require_tools() {
   for cmd in aws terraform kubectl helm gh rsync; do
     command -v "$cmd" >/dev/null || fail "필요한 명령이 없습니다: $cmd"
   done
-  gh auth status >/dev/null 2>&1 || fail "gh 로그인 필요: gh auth login"
+  if [ "${GITHUB_ACTIONS:-}" = true ]; then
+    # env 워크플로: gh는 GH_TOKEN(워크플로 토큰)으로 인증한다
+    [ -n "${GH_TOKEN:-}" ] || fail "GitHub Actions에서는 GH_TOKEN이 필요합니다"
+  else
+    gh auth status >/dev/null 2>&1 || fail "gh 로그인 필요: gh auth login"
+  fi
 }
 
 # confirm <질문> — YES 변수가 --yes면 묻지 않는다 (호출 쪽에서 YES 변수 설정)
