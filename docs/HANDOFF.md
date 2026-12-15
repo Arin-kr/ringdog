@@ -49,7 +49,12 @@
 | 처음 반영한 뒤 1회 | `mzc_tech`로 로그인해 Composite 모니터 `[RingDog share {{env.name}}] 결제 장애 (Composite)`의 **Investigate with Bits AI SRE** 켜기 |
 | 권한 키 교체 | repo Secrets `DD_API_KEY`·`DD_APP_KEY`(`mzc_tech` 소유), `AWS_ROLE_ARN`·`AWS_INFRA_ROLE_ARN`(team 스택 output) |
 
-보안: `AWS_INFRA_ROLE_ARN` Role은 환경 전체를 만들고 지우는 관리자 권한이며 이 repo의 `main`만 신뢰합니다. **`main` 브랜치 보호(PR 리뷰 필수)를 유지하고 Write 권한자를 데모 팀으로 한정**합니다.
+보안: `AWS_INFRA_ROLE_ARN` Role은 환경 전체를 만들고 지우는 관리자 권한(AdministratorAccess, 데모 AWS 계정)이며 이 repo의 `main`만 신뢰합니다. `mzc-isv-group`은 GitHub Free 요금제라 private repo에 브랜치 보호를 켤 수 없어, **Write 권한자 누구나 `main`의 워크플로를 고쳐 이 Role을 쓸 수 있습니다.** 2026-12-15 결정으로 이 위험을 수용하고 다음으로 관리합니다.
+
+- Write 권한은 사내 데모 팀원에게만 줍니다. 팀을 떠나면 바로 뺍니다.
+- 관리자가 주 1회 점검합니다: 쓰기 권한자 목록(`gh api repos/mzc-isv-group/ringdog-demo/collaborators -q '.[]|[.login,.role_name]|@tsv'`), PR 없이 `main`에 올라간 커밋, CloudTrail `AssumeRoleWithWebIdentity` 이벤트의 세션 이름(`gha-<GitHub 사용자>`).
+- 팀원은 공유 repo에서 코드를 고치지 않습니다(시연용 `demo/*` 브랜치·PR만).
+- 조직을 GitHub Team으로 올리면 `main` 브랜치 보호(PR 리뷰 1명)를 켭니다. 인프라 Role 권한 축소는 §5 다음 단계에 있습니다.
 
 ## 4. 비용·정리
 
@@ -63,6 +68,7 @@
 2. **시나리오 ② (배포 후 결제 에러, Bits Autonomous Ops)는 아직 이 repo에 없습니다.** 개발 repo에서만 돌며, 공유하려면 Bits scope·guardrail 승인자 설정과 Triage가 `watch`로 판정할 때의 수동 조사 시작 절차를 함께 정리해야 합니다.
 3. 환경 올리기 로그 첫 줄의 Owner 표시에 `\n`이 그대로 찍히는 표시 버그가 있습니다(동작에는 영향 없음, `scripts/lib-demo-env.sh` `print_env_banner`).
 4. GitHub Actions 서드파티 액션은 태그(`@v6` 등)로 참조합니다. 보안 강화를 하려면 커밋 SHA로 고정합니다.
+5. **인프라 Role 권한 축소.** `ringdog-gha-infra-*`는 지금 AdministratorAccess입니다. 브랜치 보호를 못 쓰는 동안의 위험을 줄이려면 환경 올리기·내리기에 필요한 서비스(VPC·EKS·RDS·MSK·OpenSearch·ELB·IAM 서비스 Role·S3/DynamoDB state)만 허용하는 정책으로 바꿉니다(`infra/terraform/team/github.tf`).
 
 ## 6. 검증 기록
 

@@ -480,6 +480,21 @@ def share_shaped_defs(tmp):
 
 
 class ReviewFixTest(unittest.TestCase):
+    def test_check_flags_dashboard_layout_without_xy(self):
+        # 기존 대시보드 PUT은 layout에 x·y가 없으면 400 ("'x' is a required property")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = os.path.join(tmp, "datadog")
+            shutil.copytree(DEFS, root)
+            path = os.path.join(root, "dashboards", "rum-visitors.json")
+            d = json.load(open(path, encoding="utf-8"))
+            next(da._layouts(d["widgets"])).pop("x", None)
+            json.dump(d, open(path, "w", encoding="utf-8"), ensure_ascii=False)
+            problems = da.check(root)
+        self.assertTrue(any("rum-visitors" in x and "x·y" in x for x in problems), problems)
+
+    def test_dashboard_definitions_have_full_layouts(self):
+        self.assertEqual([x for x in da.check(DEFS) if "layout" in x], [])
+
     def test_check_and_apply_without_scenario2_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = share_shaped_defs(tmp)

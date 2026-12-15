@@ -81,7 +81,7 @@ terraform init && terraform apply
    ```bash
    (cd infra/terraform/team && terraform init && terraform apply)
    ```
-3. output `github_deploy_role_arns`에서 repo별 Role ARN을 확인해 **각 repo의 GitHub Secret `AWS_ROLE_ARN`**에, output `github_infra_role_arns`(Actions `env`용 인프라 Role `ringdog-gha-infra-<key>`)는 **`AWS_INFRA_ROLE_ARN`**에 등록합니다(repo → Settings → Secrets and variables → Actions). ARN은 문서·채팅에 적지 않습니다. 두 Role 모두 해당 repo의 `main` 브랜치만 신뢰합니다. 인프라 Role은 환경 전체를 만들고 지우므로 팀 IAM 그룹과 같은 AdministratorAccess입니다 — **공유 repo `main`은 브랜치 보호(PR 리뷰 필수)를 켜고 Write 권한자를 데모 팀으로 한정**합니다.
+3. output `github_deploy_role_arns`에서 repo별 Role ARN을 확인해 **각 repo의 GitHub Secret `AWS_ROLE_ARN`**에, output `github_infra_role_arns`(Actions `env`용 인프라 Role `ringdog-gha-infra-<key>`)는 **`AWS_INFRA_ROLE_ARN`**에 등록합니다(repo → Settings → Secrets and variables → Actions). ARN은 문서·채팅에 적지 않습니다. 두 Role 모두 해당 repo의 `main` 브랜치만 신뢰합니다. 인프라 Role은 환경 전체를 만들고 지우므로 팀 IAM 그룹과 같은 AdministratorAccess입니다 — **공유 repo Write 권한자는 데모 팀으로 한정**합니다. 조직이 GitHub Free면 private repo에 브랜치 보호를 켤 수 없으므로, 점검 방법은 [HANDOFF §3](../HANDOFF.md#3-관리자-일)을 따릅니다.
 4. 나머지 Secret(`DD_API_KEY` 등)은 [3-1](./03-deploy.md#3-1-github-secrets와-variables-최초-1회-repo-관리자)을 따릅니다.
 
 다른 output: `team_group_name`(팀 IAM 그룹), `eks_admin_role_name`(kubectl 접속 Role, Actions `env`도 이 Role로 클러스터에 접근), `datadog_integration_role_name`, `ecr_repository_urls`.

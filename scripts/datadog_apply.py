@@ -430,6 +430,20 @@ SAMPLE_PROFILES = (
 )
 
 
+def _layouts(widgets):
+    for w in widgets or []:
+        if "layout" in w:
+            yield w["layout"]
+        yield from _layouts(w.get("definition", {}).get("widgets"))
+
+
+def dashboard_problems(body):
+    """Datadog이 반영 시점에 거부하는 대시보드를 미리 잡는다: 기존 대시보드 PUT은 layout의 x·y를 요구한다."""
+    if any("x" not in l or "y" not in l for l in _layouts(body.get("widgets"))):
+        return ["위젯 layout에 x·y가 빠져 있습니다 (새로 만들 때는 채워지지만 기존 대시보드 수정은 400)"]
+    return []
+
+
 def check(defs_root, profile=None, c=None, live=False):
     """문제 목록 (빈 목록 = 통과). live면 겹침 검사와 Datadog 모니터 쿼리 검증까지."""
     problems = []
@@ -446,6 +460,8 @@ def check(defs_root, profile=None, c=None, live=False):
             rendered_workflows(defs_root, p)
         except ValueError as e:
             problems.append("%s 프로필 렌더 실패: %s" % (p.name, e))
+    for d, body in rendered_dashboards(defs_root, profile or SAMPLE_PROFILES[0]):
+        problems += ["dashboards/%s.json: %s" % (d, x) for x in dashboard_problems(body)]
     if not live:
         return problems
     problems += overlap_problems(c, profile)
