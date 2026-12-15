@@ -381,7 +381,7 @@ def test_main_missing_keys_exit_2(self): ...
 
 - [ ] **Step 1: 머지 준비** — 이 브랜치와 `fix/rum-browser-coupon-clear`를 사용자가 main에 머지(main의 미push 커밋 포함). Claude는 main에 push하지 않는다.
 - [ ] **Step 2: team 스택 apply(사용자 확인)** — tfvars `github_repos`에 `share = "mzc-isv-group/ringdog-demo"` 추가 → WSL 로컬 복사본에서 `terraform apply` → `github_deploy_role_arns`·`github_infra_role_arns` 확인 → 개발 repo Secret `AWS_INFRA_ROLE_ARN` 등록.
-- [ ] **Step 3: 개발 쪽 전환(공유 켜기 전)** — `~/.ringdog-datadog.dev.env`(dev 값, `ENV_INCLUDE=arin`) → `datadog-apply.sh check --live` → `adopt`(백업 파일 확인) → `apply` → 개발 모니터 7개 쿼리가 `demo-arin`만 보는지, Composite Bits 토글 유지, Bits Autonomous Ops scope(`scenario:02-bad-deploy`) 연결 유지 확인.
+- [ ] **Step 3: 개발 쪽 전환(공유 켜기 전)** — (리뷰 #5) 먼저 Composite 모니터 전체 JSON을 GET해 저장하고, 화면에서 Bits AI SRE 토글을 껐다 켜며 다시 GET해 토글이 어느 필드에 저장되는지 diff로 확인한다. apply 후 다시 GET해 그 필드가 유지되는지 본다. 그다음 `~/.ringdog-datadog.dev.env`(dev 값, `ENV_INCLUDE=arin`) → `datadog-apply.sh check --live` → `adopt`(백업 파일 확인) → `apply` → 개발 모니터 7개 쿼리가 `demo-arin`만 보는지, Composite Bits 토글 유지, Bits Autonomous Ops scope(`scenario:02-bad-deploy`) 연결 유지 확인.
 - [ ] **Step 4: 사용자 설치 3가지** — `mzc-isv-group/ringdog-demo` private 생성(기본 `main`), Datadog GitHub App을 이 repo에 설치(Actions 쓰기), Datadog Slack 연동에 `[mzc]_internal ws` 추가·`#mzc_kisv_datadog_dev` 등록·Datadog 앱 초대.
 - [ ] **Step 5: 내보내기·첫 push** — `export-share.sh` → 결과 확인 → 사용자 확인 후 push. 공유 repo Secret(`AWS_ROLE_ARN`=share deploy, `AWS_INFRA_ROLE_ARN`=share infra, `DD_API_KEY`/`DD_APP_KEY`=`mzc_tech`, RUM 값, `SLACK_WEBHOOK_URL`) · Variables 입력. 브랜치 보호(main).
 - [ ] **Step 6: 공유 쪽 반영** — Actions `datadog-apply` `check` → `apply` → `[RingDog share …]` 모니터 5개·대시보드·Workflow 2개 생성, 쿼리가 `demo-*` − `demo-arin`, 겹침 검사 통과 → `mzc_tech`로 Composite Bits 토글.

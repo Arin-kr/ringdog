@@ -19,6 +19,10 @@ DEFS_DIR = os.path.join(ROOT, "datadog", "workflows")
 TRIGGER_ACTION = "com.datadoghq.github.actions.triggerWorkflowRun"
 APPROVAL_ACTION = "com.datadoghq.slack.send_interactive_message"
 
+# 공유 repo로 내보낸 트리에는 시나리오 ② 예비 롤백 정의가 없다
+PRESENT_WORKFLOWS = [w for w in dw.WORKFLOWS if os.path.exists(os.path.join(DEFS_DIR, w["file"]))]
+NEEDS_SCEN2 = unittest.skipUnless(len(PRESENT_WORKFLOWS) == len(dw.WORKFLOWS), "시나리오 ② 파일 없음(공유 repo)")
+
 VALUES = {
     "SLACK_TEAM_ID": "TTEAM",
     "SLACK_CHANNEL": "#chan",
@@ -53,7 +57,7 @@ class ParseEnvsTest(unittest.TestCase):
 
 class DefinitionTest(unittest.TestCase):
     def test_definitions_pass_check(self):
-        for wf in dw.WORKFLOWS:
+        for wf in PRESENT_WORKFLOWS:
             with self.subTest(file=wf["file"]):
                 defn, raw = load(wf["file"])
                 self.assertEqual(dw.check_definition(defn, raw), [])
@@ -87,7 +91,7 @@ class DefinitionTest(unittest.TestCase):
         # 실 실행(2026-12-04): GitHub Actions 단계에 Connection을 붙이면
         # CONNECTION_INTEGRATION_NOT_ALLOWED_BY_BUNDLE. 이 단계는 화면에도 Connection 칸이 없고
         # Datadog GitHub 연동(GitHub App)으로 인증한다 (org의 동작 중인 Workflow도 connectionEnvs 없음).
-        for wf in dw.WORKFLOWS:
+        for wf in PRESENT_WORKFLOWS:
             with self.subTest(file=wf["file"]):
                 defn, _ = load(wf["file"])
                 self.assertNotIn("connectionEnvs", defn["spec"])
@@ -106,7 +110,7 @@ class DefinitionTest(unittest.TestCase):
     def test_metric_query_template_is_whole_value(self):
         # 실 실행(2026-12-04): 'avg:m{tag:x-{{ Steps.. }}}'처럼 중괄호 안의 템플릿은 치환되지 않고
         # 그대로 넘어가 400 (Rule 'or_op' didn't match). 쿼리는 템플릿 하나로만 쓴다.
-        for wf in dw.WORKFLOWS:
+        for wf in PRESENT_WORKFLOWS:
             with self.subTest(file=wf["file"]):
                 defn, _ = load(wf["file"])
                 for st in defn["spec"]["steps"]:
@@ -126,7 +130,7 @@ class DefinitionTest(unittest.TestCase):
 
     def test_resolve_env_builds_queries(self):
         # Resolve_env가 만든 쿼리 이름이 Query 단계에서 쓰는 이름과 맞아야 한다
-        for wf in dw.WORKFLOWS:
+        for wf in PRESENT_WORKFLOWS:
             with self.subTest(file=wf["file"]):
                 defn, _ = load(wf["file"])
                 steps = {s["name"]: s for s in defn["spec"]["steps"]}
@@ -197,6 +201,7 @@ class DefinitionTest(unittest.TestCase):
         self.assertEqual(before["range"], "20m")
         self.assertIn("약 10분 전 값", steps["Summarize_before_widget"]["parameters"][0]["value"])
 
+    @NEEDS_SCEN2
     def test_rollback_definition_has_no_monitor_trigger(self):
         # 설계(2026-12-04): 예비 롤백은 모니터에 연결하지 않는다 — Bits 승인 요청과 겹치지 않게. 화면/API 수동 실행만.
         defn, _ = load("rollback-backend-api.json")
@@ -207,6 +212,7 @@ class DefinitionTest(unittest.TestCase):
         self.assertIsNone(wf["monitor_def"])
         self.assertEqual(wf["scenario"], 2)
 
+    @NEEDS_SCEN2
     def test_rollback_flow(self):
         defn, _ = load("rollback-backend-api.json")
         steps = {s["name"]: s for s in defn["spec"]["steps"]}
@@ -246,6 +252,7 @@ class DefinitionTest(unittest.TestCase):
             self.assertIn("sumValues(res, 0)", script, name)
             self.assertIn("sumValues(res, 1)", script, name)
 
+    @NEEDS_SCEN2
     def test_rollback_queries_use_monitor_metric(self):
         # 예비 롤백이 보여 주는 에러율은 checkout 에러율 모니터와 같은 메트릭·resource여야 한다
         with open(os.path.join(ROOT, "datadog", "monitors", "checkout-error-rate.json"), encoding="utf-8") as f:
@@ -255,6 +262,7 @@ class DefinitionTest(unittest.TestCase):
             self.assertIn(metric, raw)
         self.assertIn("resource_name:post_/api/orders/checkout", raw)
 
+    @NEEDS_SCEN2
     def test_error_queries_default_zero(self):
         # 리뷰(최종) #4: 에러가 없으면 errors 메트릭이 비어 모니터가 OK로 돌아오지 못한다 -> default_zero
         with open(os.path.join(ROOT, "datadog", "monitors", "checkout-error-rate.json"), encoding="utf-8") as f:
@@ -286,7 +294,7 @@ class DefinitionTest(unittest.TestCase):
 
     def test_p95_under_one_second_shows_ms(self):
         # 보고의 "p95 0.00초" 방지: 1초 미만은 ms로 표시
-        for wf in dw.WORKFLOWS:
+        for wf in PRESENT_WORKFLOWS:
             with self.subTest(file=wf["file"]):
                 defn, _ = load(wf["file"])
                 for st in defn["spec"]["steps"]:
@@ -296,7 +304,7 @@ class DefinitionTest(unittest.TestCase):
                         self.assertIn("'ms'", script, st["name"])
 
     def test_every_trigger_step_is_behind_approval(self):
-        for wf in dw.WORKFLOWS:
+        for wf in PRESENT_WORKFLOWS:
             with self.subTest(file=wf["file"]):
                 defn, _ = load(wf["file"])
                 steps = {s["name"]: s for s in defn["spec"]["steps"]}
@@ -375,7 +383,7 @@ class DefinitionTest(unittest.TestCase):
             "rollback-backend-api.json": ("backend-api 롤백 (예비)", "rollback-backend-api", None, 2),
         }
         for prefix in ("ringdog", "ringdog-share"):
-            for wf in dw.WORKFLOWS:
+            for wf in PRESENT_WORKFLOWS:
                 with self.subTest(file=wf["file"], prefix=prefix):
                     defn, _ = load(wf["file"])
                     title, suffix, mon, scen = expected[wf["file"]]
@@ -391,7 +399,7 @@ class DefinitionTest(unittest.TestCase):
 
     def test_resolve_env_accepts_star(self):
         # WORKFLOW_ENVS='*'(공유)이면 허용 목록 검사를 건너뛴다. 형식 검사는 그대로.
-        for wf in dw.WORKFLOWS:
+        for wf in PRESENT_WORKFLOWS:
             with self.subTest(file=wf["file"]):
                 defn, _ = load(wf["file"])
                 script = {s["name"]: s for s in defn["spec"]["steps"]}["Resolve_env"]["parameters"][0]["value"]

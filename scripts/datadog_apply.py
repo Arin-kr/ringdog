@@ -49,9 +49,17 @@ BITS_HINT = ("다음: Composite 모니터 화면에서 Bits AI SRE 자동 조사
              "(이 도구는 그 설정을 건드리지 않습니다).")
 
 
-def _active(items, p):
-    """공유 프로필은 시나리오 ②를 다루지 않는다."""
-    return [x for x in items if p.name == "dev" or x["scenario"] == 1]
+def _active(items, p, defs_root, kind):
+    """공유 프로필은 시나리오 ②를 다루지 않는다. 시나리오 ② 파일이 없으면(공유 repo로 내보낸 트리) 건너뛴다."""
+    out = []
+    for x in items:
+        if p.name != "dev" and x["scenario"] != 1:
+            continue
+        name = x.get("file") or x["def"] + ".json"
+        if x["scenario"] != 1 and not os.path.exists(os.path.join(defs_root, kind, name)):
+            continue
+        out.append(x)
+    return out
 
 
 # ---------------------------------------------------------------- Datadog API
@@ -109,12 +117,12 @@ def render_monitor(defs_root, p, d):
 
 
 def rendered_monitors(defs_root, p):
-    return [(x["def"], render_monitor(defs_root, p, x["def"])) for x in _active(MONITORS, p)]
+    return [(x["def"], render_monitor(defs_root, p, x["def"])) for x in _active(MONITORS, p, defs_root, "monitors")]
 
 
 def rendered_dashboards(defs_root, p):
     out = []
-    for x in _active(DASHBOARDS, p):
+    for x in _active(DASHBOARDS, p, defs_root, "dashboards"):
         raw = _read(os.path.join(defs_root, "dashboards", x["def"] + ".json"))
         out.append((x["def"], json.loads(render_text(raw, values(p)))))
     return out
@@ -122,7 +130,7 @@ def rendered_dashboards(defs_root, p):
 
 def rendered_workflows(defs_root, p):
     out = []
-    for wf in _active(dw.WORKFLOWS, p):
+    for wf in _active(dw.WORKFLOWS, p, defs_root, "workflows"):
         path = os.path.join(defs_root, "workflows", wf["file"])
         raw = _read(path)
         defn = json.loads(raw)
@@ -167,23 +175,53 @@ def own_monitors(c, p):
     return out
 
 
-def overlap_problems(c, p):
-    """두 프로필 env 범위가 겹치는지. 개발 포함 env는 모두 공유 제외 목록에 있어야 한다."""
+def prefix_problems(c, p):
+    """반대쪽 프로필과 이름·handle 앞머리가 같으면 대시보드·Workflow를 서로 덮어쓰거나 지운다."""
     other = "share" if p.name == "dev" else "dev"
     problems = []
+    name_head = "[%s {{env.name}}]" % p.name_prefix
+    mark = dw.trigger_mark(p.handle_prefix)
     for m in _monitors_with_tag(c, "ringdog_profile:" + other):
-        tags = m.get("tags", [])
-        include = [t.split(":", 1)[1] for t in tags if t.startswith("ringdog_env_include:")]
-        exclude = [t.split(":", 1)[1] for t in tags if t.startswith("ringdog_env_exclude:")]
-        if p.name == "share":
-            bad = [i for i in include if i not in p.exclude]
-        else:
-            bad = [i for i in p.include if i not in exclude]
-        for i in bad:
-            msg = ("env '%s'가 개발·공유 모니터에 모두 잡힙니다 (%s 모니터 %s). 공유 쪽 ENV_EXCLUDE와 "
-                   "개발 쪽 ENV_INCLUDE를 맞추세요." % (i, other, m.get("id")))
-            if msg not in problems:
-                problems.append(msg)
+        if str(m.get("name", "")).startswith(name_head) and "NAME_PREFIX" not in [x[0] for x in problems]:
+            problems.append(("NAME_PREFIX", "NAME_PREFIX '%s'가 %s 프로필과 같습니다 (모니터 %s)" % (p.name_prefix, other, m.get("id"))))
+        if mark in str(m.get("message", "")) and "HANDLE_PREFIX" not in [x[0] for x in problems]:
+            problems.append(("HANDLE_PREFIX", "HANDLE_PREFIX '%s'가 %s 프로필과 같습니다 (모니터 %s)" % (p.handle_prefix, other, m.get("id"))))
+    return [msg for _, msg in problems]
+
+
+def overlap_problems(c, p):
+    """두 프로필 env 범위가 겹치는지 + 앞머리 충돌. 개발 포함 env는 모두 공유 제외 목록에 있어야 한다."""
+    problems = prefix_problems(c, p)
+
+    def add(msg):
+        if msg not in problems:
+            problems.append(msg)
+
+    if p.name == "share":
+        # 태그와 상관없이 ringdog 모니터 전부를 본다: 개발 쪽 전환(adopt → apply) 전이면 demo-*를 통째로 보고 있다
+        for m in _monitors_with_tag(c, "project:ringdog"):
+            tags = m.get("tags", [])
+            if "ringdog_profile:share" in tags:
+                continue
+            if not any(t.startswith("ringdog_profile:") for t in tags):
+                add("프로필 태그 없는 ringdog 모니터가 있습니다 (%s: %s). 개발 쪽에서 adopt → apply를 먼저 하세요."
+                    % (m.get("id"), m.get("name")))
+                continue
+            if "ringdog_profile:dev" not in tags:
+                continue
+            if "env:demo-*" in str(m.get("query", "")):
+                add("개발 모니터 %s가 아직 env:demo-* 전체를 봅니다. 개발 쪽 apply를 먼저 하세요." % m.get("id"))
+            for i in [t.split(":", 1)[1] for t in tags if t.startswith("ringdog_env_include:")]:
+                if i not in p.exclude:
+                    add("env '%s'가 개발·공유 모니터에 모두 잡힙니다 (dev 모니터 %s). 공유 쪽 ENV_EXCLUDE에 넣으세요."
+                        % (i, m.get("id")))
+    else:
+        for m in _monitors_with_tag(c, "ringdog_profile:share"):
+            exclude = [t.split(":", 1)[1] for t in m.get("tags", []) if t.startswith("ringdog_env_exclude:")]
+            for i in p.include:
+                if i not in exclude:
+                    add("env '%s'가 개발·공유 모니터에 모두 잡힙니다 (share 모니터 %s). 공유 쪽 ENV_EXCLUDE에 먼저 넣고 "
+                        "공유 쪽을 다시 반영하세요." % (i, m.get("id")))
     return problems
 
 
@@ -198,13 +236,36 @@ def _exact_ids(items, names, kind):
     return {n: ids[0] for n, ids in found.items()}
 
 
+PAGE = 100
+
+
+def _all_workflows(c):
+    out, n = [], 0
+    while True:
+        page = c.request("GET", "/api/v2/workflows?page%%5Bsize%%5D=%d&page%%5Bnumber%%5D=%d" % (PAGE, n)).get("data", [])
+        out += page
+        if len(page) < PAGE:
+            return out
+        n += 1
+
+
+def _all_dashboards(c):
+    out, start = [], 0
+    while True:
+        page = c.request("GET", "/api/v1/dashboard?count=%d&start=%d" % (PAGE, start)).get("dashboards", [])
+        out += page
+        if len(page) < PAGE:
+            return out
+        start += PAGE
+
+
 def _workflow_ids(c, names):
-    data = c.request("GET", "/api/v2/workflows").get("data", [])
+    data = _all_workflows(c)
     return _exact_ids([(w["id"], (w.get("attributes") or {}).get("name")) for w in data], names, "Workflow")
 
 
 def _dashboard_ids(c, titles):
-    data = c.request("GET", "/api/v1/dashboard").get("dashboards", [])
+    data = _all_dashboards(c)
     return _exact_ids([(d["id"], d.get("title")) for d in data], titles, "대시보드")
 
 
@@ -219,12 +280,33 @@ def _merge_tags(existing, desired):
     return out
 
 
-def _upsert_monitor(c, existing, m, lines):
+# 기존 options에 있으면 정의와 충돌하거나 더는 쓰지 않는 키
+DROP_OPTIONS = ("silenced",)
+
+
+def _merged_options(existing, m):
+    merged = dict(existing.get("options") or {})
+    for k in DROP_OPTIONS:
+        merged.pop(k, None)
+    defined = m.get("options") or {}
+    if "notify_no_data" in defined:
+        merged.pop("on_missing_data", None)  # notify_no_data와 함께 보내면 거부된다
+    merged.update(defined)
+    return merged
+
+
+def monitor_body(existing, m):
+    """PUT·검증에 보낼 본문. 화면에서만 켜는 설정을 지우지 않도록 기존 options 위에 정의를 덮어 쓴다."""
     body = {k: m[k] for k in MONITOR_FIELDS if k in m}
     if existing:
-        # 화면에서만 켜는 설정(예: Bits AI SRE 자동 조사)을 지우지 않도록 기존 options 위에 덮어 쓴다
-        body["options"] = dict(existing.get("options") or {}, **(m.get("options") or {}))
+        body["options"] = _merged_options(existing, m)
         body["tags"] = _merge_tags(existing.get("tags", []), m.get("tags", []))
+    return body
+
+
+def _upsert_monitor(c, existing, m, lines):
+    body = monitor_body(existing, m)
+    if existing:
         c.request("PUT", "/api/v1/monitor/%s" % existing["id"], body)
         lines.append("모니터 갱신: %s (%s)" % (m["name"], existing["id"]))
         return existing["id"]
@@ -283,16 +365,21 @@ def apply(c, p, defs_root):
 
 def adopt(c, p, defs_root, backup_dir):
     """정의 이름과 정확히 같은 기존 모니터에 프로필 태그만 붙인다 (ID 유지, 생성 없음)."""
-    found, lines = [], []
+    found, lines, missing = [], [], []
     for d, m in rendered_monitors(defs_root, p):
         res = c.request("GET", "/api/v1/monitor?name=" + urllib.parse.quote_plus(m["name"]))
         exact = [x for x in res if x.get("name") == m["name"]]
         if len(exact) > 1:
             raise ValueError("이름이 정확히 같은 모니터가 %d개입니다 (1개여야 함): %s" % (len(exact), m["name"]))
         if not exact:
-            lines.append("기존 모니터 없음(apply가 새로 만듦): %s" % m["name"])
+            missing.append(m["name"])
             continue
         found.append((d, m, exact[0]))
+    if missing and p.name == "dev":
+        # 개발 쪽은 ID를 이어받아야 한다(Bits 조사 기록·scope). 이름이 바뀐 모니터를 새로 만들면 옛 모니터가 계속 울린다.
+        raise ValueError("이름이 같은 기존 모니터를 찾지 못했습니다(화면에서 이름이 바뀌었는지 확인): %s" % " / ".join(missing))
+    for name in missing:
+        lines.append("기존 모니터 없음(apply가 새로 만듦): %s" % name)
     if found:
         path = os.path.join(backup_dir, "ringdog-datadog-backup-%s.json" % datetime.now(KST).strftime("%Y%m%d-%H%M%S"))
         with open(path, "w", encoding="utf-8") as f:
@@ -309,6 +396,9 @@ def adopt(c, p, defs_root, backup_dir):
 def delete(c, p, defs_root, yes=False):
     if p.name == "dev" and not yes:
         raise ValueError("개발 프로필 삭제는 Bits 조사 기록이 붙은 모니터를 지웁니다. 정말이면 --yes 를 붙이세요.")
+    problems = prefix_problems(c, p)
+    if problems:
+        raise ValueError("앞머리 충돌: " + " / ".join(problems))
     own = own_monitors(c, p)
     wfs = rendered_workflows(defs_root, p)
     dashes = rendered_dashboards(defs_root, p)
@@ -345,6 +435,8 @@ def check(defs_root, profile=None, c=None, live=False):
     problems = []
     for wf in dw.WORKFLOWS:
         path = os.path.join(defs_root, "workflows", wf["file"])
+        if wf["scenario"] != 1 and not os.path.exists(path):
+            continue
         raw = _read(path)
         problems += ["%s: %s" % (wf["file"], x) for x in dw.check_definition(json.loads(raw), raw)]
     for p in ([profile] if profile else SAMPLE_PROFILES):
@@ -363,8 +455,12 @@ def check(defs_root, profile=None, c=None, live=False):
             if not all(ch in own for ch in COMPOSITE_CHILDREN.values()):
                 continue  # 자식 모니터가 생긴 뒤에만 검증할 수 있다
             m = _fill_composite(m, {k: v["id"] for k, v in own.items()})
+        existing = own.get(d)
         try:
-            c.request("POST", "/api/v1/monitor/validate", {k: m[k] for k in MONITOR_FIELDS if k in m})
+            if existing:
+                c.request("POST", "/api/v1/monitor/%s/validate" % existing["id"], monitor_body(existing, m))
+            else:
+                c.request("POST", "/api/v1/monitor/validate", monitor_body(None, m))
         except ApiError as e:
             problems.append("%s 쿼리 검증 실패: %s" % (d, e))
     return problems

@@ -5,6 +5,7 @@
 import io
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -27,6 +28,11 @@ SHARE_ENV = dict(DEV_ENV, RINGDOG_PROFILE="share", NAME_PREFIX="RingDog share", 
                  ENV_INCLUDE="", ENV_EXCLUDE="arin", SLACK_MENTION="@slack-Other-dev")
 DEV = load_profile(DEV_ENV)
 SHARE = load_profile(SHARE_ENV)
+# 공유 repo로 내보낸 트리에는 시나리오 ② 파일이 없다: 개발 프로필 전체가 필요한 테스트는 건너뛴다
+SCEN2_PRESENT = all(os.path.exists(os.path.join(DEFS, f)) for f in (
+    "monitors/checkout-error-rate.json", "monitors/watchdog-backend-api.json",
+    "dashboards/demo-bad-deploy.json", "workflows/rollback-backend-api.json"))
+NEEDS_SCEN2 = unittest.skipUnless(SCEN2_PRESENT, "시나리오 ② 파일 없음(공유 repo)")
 SCEN1_DEFS = ["rum-checkout-slow", "apm-checkout-p95", "trending-p95", "db-blocking-sessions", "composite-checkout"]
 SCEN2_DEFS = ["checkout-error-rate", "watchdog-backend-api"]
 
@@ -59,7 +65,7 @@ class FakeDatadog:
 
     def _route(self, method, path, q, data):
         seg = path.strip("/").split("/")
-        if path == "/api/v1/monitor/validate":
+        if path == "/api/v1/monitor/validate" or (path.startswith("/api/v1/monitor/") and path.endswith("/validate")):
             return {}
         if path == "/api/v1/monitor" and method == "GET":
             ms = list(self.monitors.values())
@@ -83,7 +89,9 @@ class FakeDatadog:
                 return {"deleted_monitor_id": mid}
             return self.monitors[mid]
         if path == "/api/v1/dashboard" and method == "GET":
-            return {"dashboards": [{"id": d["id"], "title": d["title"]} for d in self.dashboards.values()]}
+            start, count = int(q.get("start", ["0"])[0]), int(q.get("count", ["100"])[0])
+            ds = list(self.dashboards.values())[start:start + min(count, 100)]
+            return {"dashboards": [{"id": d["id"], "title": d["title"]} for d in ds]}
         if path == "/api/v1/dashboard" and method == "POST":
             d = dict(data, id="dash-%d" % self._id())
             self.dashboards[d["id"]] = d
@@ -96,7 +104,10 @@ class FakeDatadog:
                 del self.dashboards[seg[3]]
                 return {"deleted_dashboard_id": seg[3]}
         if path == "/api/v2/workflows" and method == "GET":
-            return {"data": [{"id": w["id"], "attributes": {"name": w["name"]}} for w in self.workflows.values()]}
+            size, num = int(q.get("page[size]", ["100"])[0]), int(q.get("page[number]", ["0"])[0])
+            size = min(size, 100)
+            ws = list(self.workflows.values())[num * size:(num + 1) * size]
+            return {"data": [{"id": w["id"], "attributes": {"name": w["name"]}} for w in ws]}
         if path == "/api/v2/workflows" and method == "POST":
             w = dict(data["data"]["attributes"], id="wf-%d" % self._id())
             self.workflows[w["id"]] = w
@@ -140,6 +151,7 @@ def existing_dev_monitors(start=1):
 
 
 class ApplyTest(unittest.TestCase):
+    @NEEDS_SCEN2
     def test_apply_creates_children_before_composite_and_fills_ids(self):
         f = FakeDatadog()
         da.apply(client(f), DEV, DEFS)
@@ -164,6 +176,7 @@ class ApplyTest(unittest.TestCase):
         self.assertEqual(sorted(w["name"] for w in f.workflows.values()),
                          ["ringdog-share 배치 세션 종료", "ringdog-share 인기상품 장애 대응"])
 
+    @NEEDS_SCEN2
     def test_apply_dev_handles_all(self):
         f = FakeDatadog()
         da.apply(client(f), DEV, DEFS)
@@ -180,6 +193,7 @@ class ApplyTest(unittest.TestCase):
         self.assertIn("@slack-Other-dev", f.by_def("composite-checkout")["message"])
         self.assertIn("rum(\"env:demo-* -env:demo-arin ", f.by_def("rum-checkout-slow")["query"])
 
+    @NEEDS_SCEN2
     def test_apply_tags_include_profile_def_and_env_scope(self):
         f = FakeDatadog()
         da.apply(client(f), DEV, DEFS)
@@ -191,6 +205,7 @@ class ApplyTest(unittest.TestCase):
         self.assertIn("ringdog_env_exclude:arin", f2.by_def("trending-p95")["tags"])
         self.assertIn("ringdog_profile:share", f2.by_def("trending-p95")["tags"])
 
+    @NEEDS_SCEN2
     def test_apply_is_idempotent(self):
         f = FakeDatadog()
         da.apply(client(f), DEV, DEFS)
@@ -200,6 +215,7 @@ class ApplyTest(unittest.TestCase):
         self.assertFalse([c for c in f.calls[n:] if c[0] == "POST" and c[1] != "/api/v1/monitor/validate"])
         self.assertEqual((json.dumps(f.monitors, sort_keys=True), len(f.dashboards), len(f.workflows)), snapshot)
 
+    @NEEDS_SCEN2
     def test_trigger_line_in_same_put_as_message(self):
         f = FakeDatadog()
         da.apply(client(f), DEV, DEFS)
@@ -216,6 +232,7 @@ class ApplyTest(unittest.TestCase):
         msg = f.by_def("trending-p95")["message"]
         self.assertEqual(msg.split("\n")[-1], dw.build_trigger_line("ringdog-share-mitigate-widget", None))
 
+    @NEEDS_SCEN2
     def test_workflows_written_before_monitors_mention_them(self):
         f = FakeDatadog()
         da.apply(client(f), DEV, DEFS)
@@ -225,6 +242,7 @@ class ApplyTest(unittest.TestCase):
 
 
 class AdoptAndUpdateTest(unittest.TestCase):
+    @NEEDS_SCEN2
     def test_adopt_tags_existing_without_create(self):
         f = FakeDatadog(monitors=existing_dev_monitors())
         with tempfile.TemporaryDirectory() as tmp:
@@ -246,6 +264,7 @@ class AdoptAndUpdateTest(unittest.TestCase):
         self.assertIn("project:ringdog", m["tags"])
         self.assertEqual(m["query"], "old")
 
+    @NEEDS_SCEN2
     def test_adopt_fails_on_duplicate_name(self):
         ms = existing_dev_monitors()
         ms.append(dict(ms[2], id=99))
@@ -255,6 +274,7 @@ class AdoptAndUpdateTest(unittest.TestCase):
                 da.adopt(client(f), DEV, DEFS, tmp)
         self.assertFalse(f.writes())
 
+    @NEEDS_SCEN2
     def test_adopt_ignores_longer_names(self):
         ms = existing_dev_monitors()
         ms.append(dict(ms[2], id=99, name=ms[2]["name"] + " (사본)"))
@@ -263,6 +283,7 @@ class AdoptAndUpdateTest(unittest.TestCase):
             da.adopt(client(f), DEV, DEFS, tmp)
         self.assertNotIn("ringdog_profile:dev", f.monitors[99]["tags"])
 
+    @NEEDS_SCEN2
     def test_apply_updates_same_id_after_adopt(self):
         f = FakeDatadog(monitors=existing_dev_monitors())
         with tempfile.TemporaryDirectory() as tmp:
@@ -273,6 +294,7 @@ class AdoptAndUpdateTest(unittest.TestCase):
         self.assertEqual(sorted(f.monitors), list(range(1, 8)))
         self.assertNotEqual(f.monitors[3]["query"], "old")
 
+    @NEEDS_SCEN2
     def test_apply_merges_existing_options(self):
         f = FakeDatadog(monitors=existing_dev_monitors())
         with tempfile.TemporaryDirectory() as tmp:
@@ -284,6 +306,7 @@ class AdoptAndUpdateTest(unittest.TestCase):
         put = [c for c in f.calls if c[0] == "PUT" and c[1] == "/api/v1/monitor/%d" % comp["id"]][-1]
         self.assertEqual(set(put[2]), {"name", "type", "query", "message", "tags", "options"})
 
+    @NEEDS_SCEN2
     def test_apply_keeps_foreign_tags(self):
         ms = existing_dev_monitors()
         ms[2]["tags"].append("team:sre")
@@ -293,6 +316,7 @@ class AdoptAndUpdateTest(unittest.TestCase):
         da.apply(client(f), DEV, DEFS)
         self.assertIn("team:sre", f.monitors[3]["tags"])
 
+    @NEEDS_SCEN2
     def test_own_monitors_rejects_duplicate_def(self):
         f = FakeDatadog()
         da.apply(client(f), DEV, DEFS)
@@ -303,6 +327,7 @@ class AdoptAndUpdateTest(unittest.TestCase):
 
 
 class OverlapTest(unittest.TestCase):
+    @NEEDS_SCEN2
     def test_overlap_detected_blocks_apply(self):
         f = FakeDatadog()
         da.apply(client(f), load_profile(dict(DEV_ENV, ENV_INCLUDE="arin,arin2")), DEFS)
@@ -312,6 +337,7 @@ class OverlapTest(unittest.TestCase):
         self.assertIn("arin2", str(cm.exception))
         self.assertEqual(len(f.writes()), n)
 
+    @NEEDS_SCEN2
     def test_overlap_from_dev_side(self):
         f = FakeDatadog()
         da.apply(client(f), SHARE, DEFS)
@@ -320,6 +346,7 @@ class OverlapTest(unittest.TestCase):
             da.apply(client(f), load_profile(dict(DEV_ENV, ENV_INCLUDE="kisv1")), DEFS)
         self.assertEqual(len(f.writes()), n)
 
+    @NEEDS_SCEN2
     def test_no_overlap_both_profiles_apply(self):
         f = FakeDatadog()
         da.apply(client(f), DEV, DEFS)
@@ -328,6 +355,7 @@ class OverlapTest(unittest.TestCase):
         self.assertEqual(da.overlap_problems(client(f), DEV), [])
         self.assertEqual(da.overlap_problems(client(f), SHARE), [])
 
+    @NEEDS_SCEN2
     def test_share_does_not_touch_dev_trigger_lines(self):
         f = FakeDatadog()
         da.apply(client(f), DEV, DEFS)
@@ -339,6 +367,7 @@ class OverlapTest(unittest.TestCase):
 
 
 class DeleteCheckMainTest(unittest.TestCase):
+    @NEEDS_SCEN2
     def test_delete_dev_requires_yes(self):
         f = FakeDatadog()
         da.apply(client(f), DEV, DEFS)
@@ -351,6 +380,7 @@ class DeleteCheckMainTest(unittest.TestCase):
         self.assertEqual(f.workflows, {})
         self.assertEqual(f.dashboards, {})
 
+    @NEEDS_SCEN2
     def test_delete_share_only_own(self):
         f = FakeDatadog()
         da.apply(client(f), DEV, DEFS)
@@ -380,6 +410,7 @@ class DeleteCheckMainTest(unittest.TestCase):
         self.assertEqual(len(validates), 4)  # Composite는 자식 ID가 생긴 뒤에만 검증
         self.assertFalse(f.writes())
 
+    @NEEDS_SCEN2
     def test_check_live_reports_invalid(self):
         f = FakeDatadog(fail={("POST", "/api/v1/monitor/validate"): 400})
         problems = da.check(DEFS, DEV, client(f), live=True)
@@ -432,6 +463,117 @@ class DeleteCheckMainTest(unittest.TestCase):
 
     def test_main_unknown_command_exit_2(self):
         self.assertEqual(self._main(["nope"], {})[0], 2)
+
+
+SCEN2_FILES = ["monitors/checkout-error-rate.json", "monitors/watchdog-backend-api.json",
+               "dashboards/demo-bad-deploy.json", "workflows/rollback-backend-api.json"]
+
+
+def share_shaped_defs(tmp):
+    """공유 repo로 내보낸 모양: 시나리오 ② 파일이 없다."""
+    root = os.path.join(tmp, "datadog")
+    shutil.copytree(DEFS, root)
+    for f in SCEN2_FILES:
+        if os.path.exists(os.path.join(root, f)):
+            os.remove(os.path.join(root, f))
+    return root
+
+
+class ReviewFixTest(unittest.TestCase):
+    def test_check_and_apply_without_scenario2_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = share_shaped_defs(tmp)
+            self.assertEqual(da.check(root), [])
+            f = FakeDatadog()
+            self.assertEqual(da.check(root, SHARE, client(f), live=True), [])
+            da.apply(client(f), SHARE, root)
+            self.assertEqual(len(f.monitors), 5)
+
+    @NEEDS_SCEN2
+    def test_share_blocked_when_handle_prefix_equals_dev(self):
+        f = FakeDatadog()
+        da.apply(client(f), DEV, DEFS)
+        n = len(f.writes())
+        bad = load_profile(dict(SHARE_ENV, HANDLE_PREFIX="ringdog"))
+        with self.assertRaises(ValueError):
+            da.apply(client(f), bad, DEFS)
+        with self.assertRaises(ValueError):
+            da.delete(client(f), bad, DEFS)
+        self.assertEqual(len(f.writes()), n)
+
+    @NEEDS_SCEN2
+    def test_share_blocked_when_name_prefix_equals_dev(self):
+        f = FakeDatadog()
+        da.apply(client(f), DEV, DEFS)
+        n = len(f.writes())
+        with self.assertRaises(ValueError):
+            da.apply(client(f), load_profile(dict(SHARE_ENV, NAME_PREFIX="RingDog demo")), DEFS)
+        self.assertEqual(len(f.writes()), n)
+
+    @NEEDS_SCEN2
+    def test_share_blocked_by_untagged_dev_monitors(self):
+        # 개발 쪽 adopt 전: ringdog 모니터가 프로필 태그 없이 demo-* 전체를 본다
+        f = FakeDatadog(monitors=existing_dev_monitors())
+        with self.assertRaises(ValueError) as cm:
+            da.apply(client(f), SHARE, DEFS)
+        self.assertIn("adopt", str(cm.exception))
+        self.assertFalse(f.writes())
+
+    @NEEDS_SCEN2
+    def test_share_blocked_by_dev_monitor_still_broad(self):
+        # adopt는 했지만 apply 전: 태그는 있고 쿼리는 아직 env:demo-*
+        f = FakeDatadog(monitors=[dict(m, query="avg(last_5m):x{env:demo-*} by {env} > 1")
+                                  for m in existing_dev_monitors()])
+        with tempfile.TemporaryDirectory() as tmp:
+            da.adopt(client(f), DEV, DEFS, tmp)
+        n = len(f.writes())
+        with self.assertRaises(ValueError):
+            da.apply(client(f), SHARE, DEFS)
+        self.assertEqual(len(f.writes()), n)
+
+    @NEEDS_SCEN2
+    def test_options_merge_drops_conflicting_keys(self):
+        ms = existing_dev_monitors()
+        for m in ms:
+            m["options"] = {"x_ui_only": 1, "on_missing_data": "show_no_data", "silenced": {}}
+        f = FakeDatadog(monitors=ms)
+        with tempfile.TemporaryDirectory() as tmp:
+            da.adopt(client(f), DEV, DEFS, tmp)
+        da.apply(client(f), DEV, DEFS)
+        opts = f.by_def("rum-checkout-slow")["options"]
+        self.assertNotIn("on_missing_data", opts)
+        self.assertNotIn("silenced", opts)
+        self.assertEqual(opts["x_ui_only"], 1)
+
+    @NEEDS_SCEN2
+    def test_check_live_validates_merged_body_for_existing(self):
+        f = FakeDatadog(monitors=existing_dev_monitors())
+        with tempfile.TemporaryDirectory() as tmp:
+            da.adopt(client(f), DEV, DEFS, tmp)
+        self.assertEqual(da.check(DEFS, DEV, client(f), live=True), [])
+        per_id = [c for c in f.calls if c[0] == "POST" and c[1].endswith("/validate") and c[1] != "/api/v1/monitor/validate"]
+        self.assertEqual(len(per_id), 7)  # Composite 포함 (자식 ID가 있으므로)
+        comp = [c for c in per_id if c[1] == "/api/v1/monitor/5/validate"][0]
+        self.assertEqual(comp[2]["options"]["x_ui_only"], 1)
+
+    @NEEDS_SCEN2
+    def test_adopt_dev_fails_when_monitor_missing(self):
+        ms = existing_dev_monitors()
+        ms[2]["name"] += " (이름 바뀜)"
+        f = FakeDatadog(monitors=ms)
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(ValueError):
+                da.adopt(client(f), DEV, DEFS, tmp)
+        self.assertFalse(f.writes())
+
+    @NEEDS_SCEN2
+    def test_lists_are_paged(self):
+        f = FakeDatadog(dashboards=[{"id": "d%d" % i, "title": "남의 대시보드 %d" % i} for i in range(150)],
+                        workflows=[{"id": "w%d" % i, "name": "남의 Workflow %d" % i} for i in range(150)])
+        da.apply(client(f), DEV, DEFS)
+        n_d, n_w = len(f.dashboards), len(f.workflows)
+        da.apply(client(f), DEV, DEFS)
+        self.assertEqual((len(f.dashboards), len(f.workflows)), (n_d, n_w))
 
 
 if __name__ == "__main__":
