@@ -1,6 +1,6 @@
 """scripts/datadog_workflows.py 테스트 (네트워크 없음).
 
-실행 (WSL): bash scripts/tests/datadog-workflows-test.sh
+실행 (WSL): bash scripts/tests/datadog-apply-test.sh
 """
 import copy
 import json

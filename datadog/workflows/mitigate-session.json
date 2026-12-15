@@ -1,6 +1,6 @@
 {
   "name": "<HANDLE_PREFIX> 배치 세션 종료",
-  "description": "시나리오 ① 원인 ②: 승인 → 배치 세션 종료 + 안전 모드 재실행 → 보고. repo 정의 파일(datadog/workflows)에서 scripts/datadog-workflows.sh apply로 반영. 화면에서 고치지 말 것.",
+  "description": "시나리오 ① 원인 ②: 승인 → 배치 세션 종료 + 안전 모드 재실행 → 보고. repo 정의 파일(datadog/workflows)에서 scripts/datadog-apply.sh apply로 반영. 화면에서 고치지 말 것.",
   "published": true,
   "spec": {
     "handle": "<HANDLE_PREFIX>-mitigate-session",

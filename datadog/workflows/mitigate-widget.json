@@ -1,6 +1,6 @@
 {
   "name": "<HANDLE_PREFIX> 인기상품 장애 대응",
-  "description": "시나리오 ① 원인 ①: 승인 → 위젯 OFF → 보고 → 승인 → 인덱스 적용 + 위젯 ON → 보고. repo 정의 파일(datadog/workflows)에서 scripts/datadog-workflows.sh apply로 반영. 화면에서 고치지 말 것.",
+  "description": "시나리오 ① 원인 ①: 승인 → 위젯 OFF → 보고 → 승인 → 인덱스 적용 + 위젯 ON → 보고. repo 정의 파일(datadog/workflows)에서 scripts/datadog-apply.sh apply로 반영. 화면에서 고치지 말 것.",
   "published": true,
   "spec": {
     "handle": "<HANDLE_PREFIX>-mitigate-widget",
