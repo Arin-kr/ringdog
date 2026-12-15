@@ -1,9 +1,11 @@
 {
-  "name": "[RingDog demo {{env.name}}] Watchdog backend-api 이상",
+  "name": "[<NAME_PREFIX> {{env.name}}] Watchdog backend-api 이상",
   "type": "event-v2 alert",
-  "query": "events(\"source:watchdog env:demo-* service:ringdog-backend-api\").rollup(\"count\").by(\"env\").last(\"30m\") > 0",
-  "message": "[{{env.name}}] Watchdog이 ringdog-backend-api 이상을 감지했습니다(Faulty Deployment 포함).\n시나리오 ② 보조 신호 — 환경을 상시 유지하지 않아 기준 데이터가 부족하면 울리지 않을 수 있습니다.\n@slack-<SLACK_ACCOUNT>-<CHANNEL>",
+  "query": "events(\"source:watchdog <ENV_SEARCH_FILTER> service:ringdog-backend-api\").rollup(\"count\").by(\"env\").last(\"30m\") > 0",
+  "message": "[{{env.name}}] Watchdog이 ringdog-backend-api 이상을 감지했습니다(Faulty Deployment 포함).\n시나리오 ② 보조 신호 — 환경을 상시 유지하지 않아 기준 데이터가 부족하면 울리지 않을 수 있습니다.\n<SLACK_MENTION>",
   "tags": [
+    "ringdog_profile:<PROFILE>",
+    "ringdog_def:watchdog-backend-api",
     "project:ringdog",
     "scenario:02-bad-deploy-aux"
   ],

@@ -1,5 +1,5 @@
 {
-  "title": "[RingDog demo] 02 배포 후 결제 에러",
+  "title": "[<NAME_PREFIX>] 02 배포 후 결제 에러",
   "description": "시나리오 ② — backend-api 1.0.0 ↔ 1.1.0 배포와 checkout 에러. 템플릿 변수 env를 내 환경(demo-<id>)으로 고르세요. 배포 이벤트(deploy_tool:demo-deploy)가 그래프에 겹쳐 보입니다.",
   "layout_type": "ordered",
   "template_variables": [

@@ -1,9 +1,9 @@
 {
-  "name": "ringdog 인기상품 장애 대응",
+  "name": "<HANDLE_PREFIX> 인기상품 장애 대응",
   "description": "시나리오 ① 원인 ①: 승인 → 위젯 OFF → 보고 → 승인 → 인덱스 적용 + 위젯 ON → 보고. repo 정의 파일(datadog/workflows)에서 scripts/datadog-workflows.sh apply로 반영. 화면에서 고치지 말 것.",
   "published": true,
   "spec": {
-    "handle": "ringdog-mitigate-widget",
+    "handle": "<HANDLE_PREFIX>-mitigate-widget",
     "inputSchema": {
       "parameters": [
         {
@@ -27,7 +27,7 @@
         "parameters": [
           {
             "name": "script",
-            "value": "const raw = String($.Trigger.env_name || '');\nconst allowed = '<WORKFLOW_ENVS>'.split(',');\nconst id = raw.startsWith('demo-') ? raw.slice(5) : '';\nlet reason = '';\nif (!/^[a-z][a-z0-9]{1,11}$/.test(id) || id === 'demo') reason = 'env_name 형식이 demo-<env_id>가 아님';\nelse if (!allowed.includes(id)) reason = '허용 목록(WORKFLOW_ENVS)에 없는 환경';\n// 쿼리는 여기서 완성한다: 태그 중괄호 안에 Workflow 템플릿을 넣으면 치환되지 않는다\nreturn { env_id: id, env_name: raw, allowed: reason === '' ? 'yes' : 'no', reason: reason,\n  q_rds_cpu: 'avg:aws.rds.cpuutilization{dbinstanceidentifier:ringdog-' + id + '}',\n  q_trending_p95: 'p95:trace.express.request{env:demo-' + id + ',service:ringdog-backend-api,resource_name:get_/api/products/trending}' };"
+            "value": "const raw = String($.Trigger.env_name || '');\nconst allowed = '<WORKFLOW_ENVS>'.split(',');\nconst id = raw.startsWith('demo-') ? raw.slice(5) : '';\nlet reason = '';\nif (!/^[a-z][a-z0-9]{1,11}$/.test(id) || id === 'demo') reason = 'env_name 형식이 demo-<env_id>가 아님';\nelse if (allowed[0] !== '*' && !allowed.includes(id)) reason = '허용 목록(WORKFLOW_ENVS)에 없는 환경';\n// 쿼리는 여기서 완성한다: 태그 중괄호 안에 Workflow 템플릿을 넣으면 치환되지 않는다\nreturn { env_id: id, env_name: raw, allowed: reason === '' ? 'yes' : 'no', reason: reason,\n  q_rds_cpu: 'avg:aws.rds.cpuutilization{dbinstanceidentifier:ringdog-' + id + '}',\n  q_trending_p95: 'p95:trace.express.request{env:demo-' + id + ',service:ringdog-backend-api,resource_name:get_/api/products/trending}' };"
           }
         ],
         "outboundEdges": [

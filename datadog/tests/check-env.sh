@@ -17,13 +17,22 @@ for (const f of [...dashboards, ...monitors]) {
 for (const f of dashboards) {
   const tv = (parsed[f] && parsed[f].template_variables) || [];
   if (!tv.some(v => v.name === 'env' && v.prefix === 'env' && v.default === 'demo-*')) bad(`${f} template_variables 에 env(prefix env, default demo-*) 없음`);
+  if (!String((parsed[f] || {}).title || '').startsWith('[<NAME_PREFIX>]')) bad(`${f} title 이 [<NAME_PREFIX>] 로 시작하지 않음`);
 }
+// 프로필(개발/공유) 규약: 이름 앞머리·env 범위·Slack 대상은 자리표시로 두고 scripts/datadog_apply.py가 채운다
 for (const f of monitors) {
   const m = parsed[f]; if (!m) continue;
-  const text = (m.name || '') + (m.message || '');
-  if (!text.includes('{{env.name}}')) bad(`${f} name/message 에 {{env.name}} 없음`);
+  const stem = path.basename(f, '.json');
+  if (!String(m.name || '').startsWith('[<NAME_PREFIX> {{env.name}}]')) bad(`${f} name 이 [<NAME_PREFIX> {{env.name}}] 로 시작하지 않음`);
+  const tags = m.tags || [];
+  if (!tags.includes('ringdog_profile:<PROFILE>')) bad(`${f} tags 에 ringdog_profile:<PROFILE> 없음`);
+  if (!tags.includes(`ringdog_def:${stem}`)) bad(`${f} tags 에 ringdog_def:${stem} 없음`);
+  // <SLACK_MENTION> 값은 @slack-<계정>-<채널> 전체 (예: @slack-Acct-chan)
+  for (const s of String(m.message || '').match(/@slack-\S*/g) || []) bad(`${f} message 의 Slack 대상은 <SLACK_MENTION> 자리표시로 쓰세요: ${s}`);
   if (m.type === 'composite') continue;
-  if (!m.query.includes('env:demo-*')) bad(`${f} query 에 env:demo-* 없음`);
+  const filter = m.type === 'query alert' ? '<ENV_METRIC_FILTER>' : '<ENV_SEARCH_FILTER>';
+  if (!m.query.includes(filter)) bad(`${f} query 에 ${filter} 없음`);
+  if (m.query.includes('env:demo-*')) bad(`${f} query 에 env:demo-* 리터럴이 남음 (자리표시를 쓰세요)`);
   // rum alert·event-v2 alert(Watchdog 이벤트)는 .by("env") 형식, 메트릭 모니터는 by {env}
   const byEnv = (m.type === "rum alert" || m.type === "event-v2 alert") ? m.query.includes(".by(\"env\")") : m.query.includes("by {env}");
   if (!byEnv) bad(`${f} query 에 env group-by 없음`);
