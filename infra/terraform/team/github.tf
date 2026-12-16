@@ -36,7 +36,12 @@ data "aws_iam_policy_document" "github_deploy_trust" {
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${each.value}:ref:refs/heads/main"]
+      # 이전 형식(repo:owner/name)과 변하지 않는 subject 형식(repo:owner@<id>/name@<id>)을 모두 허용한다.
+      # 조직·repo 이름에는 @가 들어갈 수 없어 다른 조직의 repo가 두 번째 패턴에 걸리지 않는다.
+      values = [
+        "repo:${each.value}:ref:refs/heads/main",
+        "repo:${split("/", each.value)[0]}@*/${split("/", each.value)[1]}@*:ref:refs/heads/main",
+      ]
     }
   }
 }
