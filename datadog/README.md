@@ -18,7 +18,7 @@ Datadog 모니터·대시보드·Workflow를 JSON으로 보관하고, **반영 �
 
 - **한 환경이 두 프로필 모니터에 동시에 잡히면 안 됩니다.** 개발 쪽 `ENV_INCLUDE`에 넣은 env는 공유 쪽 `ENV_EXCLUDE`에도 넣어야 합니다. `check --live`와 `apply`가 반대쪽 모니터 태그(`ringdog_env_include:*`, `ringdog_env_exclude:*`)를 읽어 겹치면 멈춥니다.
 - 모니터는 이름이 아니라 태그 `ringdog_profile:<프로필>` + `ringdog_def:<파일 이름>`으로 찾습니다. 다른 사람이 화면에서 붙인 태그와 화면에서만 켜는 설정(Composite의 Bits AI SRE 자동 조사)은 `apply`가 지우지 않습니다.
-- 시나리오 ② 파일(아래 표의 ② 표시)은 **개발 프로필만** 다루고 공유 repo로 내보내지 않습니다.
+- 시나리오 ② 파일(아래 표의 ② 표시)도 두 프로필이 각자 반영합니다(2026-12-21부터 공유 repo로 내보냄). Bits scope는 `scenario:02-bad-deploy` + `ringdog_profile:<프로필>` 모니터를 고릅니다 — 화면 설정은 [② datadog-setup.md](../docs/demo/02-bad-deploy/datadog-setup.md).
 
 ## 파일
 
@@ -32,7 +32,7 @@ Datadog 모니터·대시보드·Workflow를 JSON으로 보관하고, **반영 �
 | `dashboards/demo-flash-sale-db.json` | `[…] 01 타임세일 DB 병목` | 시연 대시보드 |
 | `dashboards/rum-visitors.json` | `[…] RUM 대고객 서비스 방문자` | RUM 방문자 수(UV·방문·PV, k6 봇 제외). 기준은 대시보드 맨 아래 노트 |
 | `workflows/mitigate-widget.json`, `mitigate-session.json` | `… 인기상품 장애 대응`, `… 배치 세션 종료` | 시나리오 ① Slack 승인 자동 대처 ([datadog-workflow.md](../docs/demo/01-flash-sale-db/datadog-workflow.md)) |
-| ② `monitors/checkout-error-rate.json` | `[… {{env.name}}] checkout 에러율 > 5%` | 시나리오 ② 트리거. 태그 `scenario:02-bad-deploy` → Bits Autonomous Ops scope |
+| ② `monitors/checkout-error-rate.json` | `[… {{env.name}}] checkout 에러율 > 5%` | 시나리오 ② 트리거. 태그 `scenario:02-bad-deploy` + `ringdog_profile:<프로필>` → 그 쪽 Bits Autonomous Ops scope |
 | ② `monitors/watchdog-backend-api.json` | `[… {{env.name}}] Watchdog backend-api 이상` | 시나리오 ② 보조. 태그 `scenario:02-bad-deploy-aux`라 Bits scope 대상 아님 |
 | ② `dashboards/demo-bad-deploy.json` | `[…] 02 배포 후 결제 에러` | 시나리오 ② 대시보드 |
 | ② `workflows/rollback-backend-api.json` | `… backend-api 롤백 (예비)` | 시나리오 ② 예비 롤백. 모니터에 연결하지 않음(수동 실행) |
