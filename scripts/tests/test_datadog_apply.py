@@ -28,7 +28,7 @@ SHARE_ENV = dict(DEV_ENV, RINGDOG_PROFILE="share", NAME_PREFIX="RingDog share", 
                  ENV_INCLUDE="", ENV_EXCLUDE="arin", SLACK_MENTION="@slack-Other-dev")
 DEV = load_profile(DEV_ENV)
 SHARE = load_profile(SHARE_ENV)
-# 공유 repo로 내보낸 트리에는 시나리오 ② 파일이 없다: 개발 프로필 전체가 필요한 테스트는 건너뛴다
+# 옛 공유 트리에는 시나리오 ② 파일이 없다: ②가 필요한 테스트는 건너뛴다
 SCEN2_PRESENT = all(os.path.exists(os.path.join(DEFS, f)) for f in (
     "monitors/checkout-error-rate.json", "monitors/watchdog-backend-api.json",
     "dashboards/demo-bad-deploy.json", "workflows/rollback-backend-api.json"))
@@ -163,18 +163,27 @@ class ApplyTest(unittest.TestCase):
         rum, apm = f.by_def("rum-checkout-slow")["id"], f.by_def("apm-checkout-p95")["id"]
         self.assertEqual(f.by_def("composite-checkout")["query"], "%d && %d" % (rum, apm))
 
-    def test_apply_share_skips_scenario2(self):
+    @NEEDS_SCEN2
+    def test_apply_share_handles_scenario2(self):
         f = FakeDatadog()
         da.apply(client(f), SHARE, DEFS)
-        tags = [t for m in f.monitors.values() for t in m["tags"]]
-        for d in SCEN2_DEFS:
-            self.assertNotIn("ringdog_def:" + d, tags)
-        self.assertEqual(len(f.monitors), 5)
-        titles = [d["title"] for d in f.dashboards.values()]
-        self.assertEqual(len(titles), 2)
-        self.assertFalse(any("02" in t for t in titles))
-        self.assertEqual(sorted(w["name"] for w in f.workflows.values()),
-                         ["ringdog-share 배치 세션 종료", "ringdog-share 인기상품 장애 대응"])
+        self.assertEqual(len(f.monitors), 7)
+        self.assertEqual(len(f.dashboards), 3)
+        self.assertIn("ringdog-share backend-api 롤백 (예비)", [w["name"] for w in f.workflows.values()])
+        err = f.by_def("checkout-error-rate")
+        self.assertIn("ringdog_profile:share", err["tags"])
+        self.assertIn("scenario:02-bad-deploy", err["tags"])
+        self.assertIn("!env:demo-arin", err["query"])
+        self.assertTrue(err["name"].startswith("[RingDog share {{env.name}}]"))
+        # 예비 롤백 Workflow는 모니터에 연결하지 않는다
+        self.assertFalse(any("rollback-backend-api" in m["message"] for m in f.monitors.values()))
+
+    @NEEDS_SCEN2
+    def test_share_overlap_ok_after_dev_apply_with_scenario2(self):
+        f = FakeDatadog()
+        da.apply(client(f), DEV, DEFS)
+        da.apply(client(f), SHARE, DEFS)
+        self.assertEqual(da.overlap_problems(client(f), SHARE), [])
 
     @NEEDS_SCEN2
     def test_apply_dev_handles_all(self):
@@ -351,7 +360,7 @@ class OverlapTest(unittest.TestCase):
         f = FakeDatadog()
         da.apply(client(f), DEV, DEFS)
         da.apply(client(f), SHARE, DEFS)
-        self.assertEqual(len(f.monitors), 12)
+        self.assertEqual(len(f.monitors), 14)  # 두 프로필 × (① 5 + ② 2)
         self.assertEqual(da.overlap_problems(client(f), DEV), [])
         self.assertEqual(da.overlap_problems(client(f), SHARE), [])
 
@@ -407,7 +416,7 @@ class DeleteCheckMainTest(unittest.TestCase):
         problems = da.check(DEFS, SHARE, client(f), live=True)
         self.assertEqual(problems, [])
         validates = [c for c in f.calls if c[1] == "/api/v1/monitor/validate"]
-        self.assertEqual(len(validates), 4)  # Composite는 자식 ID가 생긴 뒤에만 검증
+        self.assertEqual(len(validates), 6 if SCEN2_PRESENT else 4)  # Composite는 자식 ID가 생긴 뒤에만 검증
         self.assertFalse(f.writes())
 
     @NEEDS_SCEN2
@@ -447,7 +456,7 @@ class DeleteCheckMainTest(unittest.TestCase):
         f = FakeDatadog()
         code, text = self._main(["apply"], dict(SHARE_ENV, DD_API_KEY="a", DD_APP_KEY="b"), f)
         self.assertEqual(code, 0, text)
-        self.assertEqual(len(f.monitors), 5)
+        self.assertEqual(len(f.monitors), 7 if SCEN2_PRESENT else 5)
         self.assertIn("Bits AI SRE", text)
 
     def test_main_api_error_exit_1(self):
