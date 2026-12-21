@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# 개발 repo의 시나리오 ① 스냅샷을 공유 repo(mzc-isv-group/ringdog-demo) 로컬 clone으로 내보낸다.
+# 개발 repo 스냅샷을 공유 repo(mzc-isv-group/ringdog-demo) 로컬 clone으로 내보낸다.
 # 사용: bash scripts/export-share.sh <공유 repo 로컬 clone 경로> [--dry-run]
-# 처리: allowlist 복사 -> 제외 경로 링크 줄 정리 -> 민감값 검사 -> 커밋 1개. push는 하지 않는다.
-# 테스트용 환경변수: SRC_ROOT(원본 git repo), SHARE_MANIFEST(manifest 경로)
+# 처리: allowlist 복사 -> 제외 경로 링크 줄 정리 -> 민감값 검사 -> 버그 브랜치 변경분 검사 -> 커밋 1개
+#       -> 그 커밋 위에 demo/bad-deploy(버그 변경분 한 커밋)를 새로 만든다. push는 하지 않는다.
+# 테스트용 환경변수: SRC_ROOT(원본 git repo), SHARE_MANIFEST(manifest 경로),
+#   BAD_DEPLOY_REF(원본의 버그 브랜치 ref, 기본 demo/bad-deploy. 없으면 경고 후 main만 내보낸다)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -86,7 +88,7 @@ rsync -a --files-from="$LIST" "$SRC/" "$TARGET/"
 echo "복사 완료: $(wc -l <"$LIST" | tr -d ' ')개 파일 -> $TARGET"
 
 # 4) 제외 경로를 가리키는 md 링크가 있는 줄 삭제 (안전망)
-LINK_RE='\]\([^)]*(02-bad-deploy|docs/design|(\.\./)+design/)[^)]*\)'
+LINK_RE='\]\([^)]*(docs/design|(\.\./)+design/)[^)]*\)'
 while IFS= read -r -d '' md; do
   if grep -Eq "$LINK_RE" "$md"; then
     sed -i -E "\#$LINK_RE#d" "$md"
@@ -131,17 +133,41 @@ scan() { # scan <설명> <grep 정규식> [제외 glob...]  (grep 종료 코드 
     HITS=1
   fi
 }
-# 12자리 숫자(AWS 계정 ID 의심): 락파일과 SQL의 숫자 상수는 제외
-scan "12자리 숫자" '\b[0-9]{12}\b' 'pnpm-lock.yaml' '*.sql'
-scan "AWS ARN" 'arn:aws:[a-z0-9-]+:[a-z0-9-]*:[0-9]{12}'
-scan "AWS 액세스 키" 'AKIA[0-9A-Z]{16}'
-scan "Slack 토큰" 'xox[bp]-'
-scan "GitHub 토큰" 'gh[po]_[A-Za-z0-9]{20,}'
-scan "GitHub PAT" 'github_pat_'
+scan_all() {
+  # 12자리 숫자(AWS 계정 ID 의심): 락파일과 SQL의 숫자 상수는 제외
+  scan "12자리 숫자" '\b[0-9]{12}\b' 'pnpm-lock.yaml' '*.sql'
+  scan "AWS ARN" 'arn:aws:[a-z0-9-]+:[a-z0-9-]*:[0-9]{12}'
+  scan "AWS 액세스 키" 'AKIA[0-9A-Z]{16}'
+  scan "Slack 토큰" 'xox[bp]-'
+  scan "GitHub 토큰" 'gh[po]_[A-Za-z0-9]{20,}'
+  scan "GitHub PAT" 'github_pat_'
+}
+scan_all
 if [ "$HITS" -ne 0 ]; then
   die "민감값 검사 실패 - 커밋하지 않고 종료합니다"
 fi
 echo "민감값 검사 통과"
+
+# 5b) 버그 브랜치 변경분: 원본 demo/bad-deploy의 main 대비 변경분을 커밋 전에 모두 검사한다.
+#     (manifest 안 파일만, 내보낸 트리에 적용 가능, 적용한 트리도 민감값 검사 통과) — 실패하면 아무것도 커밋하지 않는다.
+BAD_DEPLOY_REF="${BAD_DEPLOY_REF:-demo/bad-deploy}"
+PATCH=""
+if git -C "$SRC" rev-parse --verify -q "$BAD_DEPLOY_REF^{commit}" >/dev/null; then
+  BUG_SHA="$(git -C "$SRC" rev-parse --short "$BAD_DEPLOY_REF")"
+  BUG_BASE="$(git -C "$SRC" merge-base HEAD "$BAD_DEPLOY_REF")" || die "버그 브랜치와 공통 조상이 없습니다: $BAD_DEPLOY_REF"
+  OUTSIDE="$(git -C "$SRC" diff --name-only "$BUG_BASE" "$BAD_DEPLOY_REF" | grep -vxFf "$LIST" || true)"
+  [ -z "$OUTSIDE" ] || die "버그 브랜치 변경분이 내보내기 목록 밖 파일을 건드립니다:"$'\n'"$OUTSIDE"
+  PATCH="$(mktemp)"; trap 'rm -f "$LIST" "$PATCH"' EXIT
+  git -C "$SRC" diff --binary "$BUG_BASE" "$BAD_DEPLOY_REF" >"$PATCH"
+  (cd "$TARGET" && git apply --check "$PATCH") || die "버그 브랜치 변경분을 내보낸 트리에 적용할 수 없습니다 ($BAD_DEPLOY_REF)"
+  (cd "$TARGET" && git apply "$PATCH")
+  scan_all
+  (cd "$TARGET" && git apply -R "$PATCH")
+  [ "$HITS" -eq 0 ] || die "버그 브랜치 변경분 민감값 검사 실패 - 커밋하지 않고 종료합니다"
+  echo "버그 브랜치 변경분 확인 통과: $BAD_DEPLOY_REF ($BUG_SHA)"
+else
+  echo "경고: 원본에 $BAD_DEPLOY_REF가 없어 버그 브랜치 없이 main만 내보냅니다" >&2
+fi
 
 # 6) 커밋 (dry-run이면 건너뜀)
 if [ "$DRY_RUN" -eq 1 ]; then
@@ -155,7 +181,21 @@ fi
 git -C "$TARGET" add -A
 if git -C "$TARGET" diff --cached --quiet; then
   echo "변경 사항이 없어 커밋하지 않았습니다"
-  exit 0
+else
+  git -C "$TARGET" commit -q -m "release: $SHA"
+  echo "커밋 완료: release: $SHA"
 fi
-git -C "$TARGET" commit -q -m "release: $SHA"
-echo "커밋 완료: release: $SHA (push는 직접 하세요)"
+PUSH="git push origin $(git -C "$TARGET" branch --show-current)"
+
+# 7) 버그 브랜치: 방금 커밋 위에 변경분 한 커밋으로 demo/bad-deploy를 새로 만든다(매번 다시 만듦).
+if [ -n "$PATCH" ]; then
+  ORIG_BRANCH="$(git -C "$TARGET" branch --show-current)"
+  git -C "$TARGET" checkout -q -B demo/bad-deploy
+  (cd "$TARGET" && git apply "$PATCH")
+  git -C "$TARGET" add -A
+  git -C "$TARGET" commit -q -m "release(bad-deploy): $BUG_SHA"
+  git -C "$TARGET" checkout -q "$ORIG_BRANCH"
+  echo "버그 브랜치 커밋 완료: demo/bad-deploy = release + release(bad-deploy): $BUG_SHA"
+  PUSH="$PUSH && git push --force-with-lease origin demo/bad-deploy"
+fi
+echo "push는 직접 하세요: $PUSH"
