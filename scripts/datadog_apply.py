@@ -50,11 +50,9 @@ BITS_HINT = ("다음: Composite 모니터 화면에서 Bits AI SRE 자동 조사
 
 
 def _active(items, p, defs_root, kind):
-    """공유 프로필은 시나리오 ②를 다루지 않는다. 시나리오 ② 파일이 없으면(공유 repo로 내보낸 트리) 건너뛴다."""
+    """두 프로필 모두 시나리오 ①·②를 다룬다. 시나리오 ② 파일이 없는 트리(옛 공유 트리)면 ②를 건너뛴다."""
     out = []
     for x in items:
-        if p.name != "dev" and x["scenario"] != 1:
-            continue
         name = x.get("file") or x["def"] + ".json"
         if x["scenario"] != 1 and not os.path.exists(os.path.join(defs_root, kind, name)):
             continue

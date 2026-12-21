@@ -16,4 +16,9 @@ grep -q "vars.BITS_ACTIONS_ENABLED == 'true'" .github/workflows/cd.yml || fail "
 grep -qi 'privateActionRunner\|kubernetesActions' deploy/helm/datadog-agent/values.yaml && fail "base values stay unchanged (switch off = today)"
 grep -q -- "--version 3.230.0" .github/workflows/cd.yml && fail "chart still 3.230.0"
 grep -q -- "--version 3.279.1" .github/workflows/cd.yml || fail "chart pinned to 3.279.1"
+# Bits guardrail을 개발·공유로 나누는 Agent 전역 태그 (공유 repo 시나리오 ② 설계 5.1)
+grep -qF "RINGDOG_PROFILE: \${{ github.repository == 'mzc-isv-group/ringdog-demo' && 'share' || 'dev' }}" .github/workflows/cd.yml \
+  || fail "RINGDOG_PROFILE is share only in the share repo"
+grep -qF 'datadog.tags={project:ringdog,env:${DD_ENV},ringdog_profile:${RINGDOG_PROFILE}}' .github/workflows/cd.yml \
+  || fail "agent tags carry ringdog_profile"
 echo "ALL PASS"

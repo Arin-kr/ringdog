@@ -1,4 +1,4 @@
-# RingDog 데모 인수인계 (시나리오 ① 타임세일 DB 병목)
+# RingDog 데모 인수인계 (시나리오 ① 타임세일 DB 병목 · ② 배포 후 결제 에러)
 
 이 repo(`mzc-isv-group/ringdog-demo`)만으로 **브라우저에서** 데모 환경을 올리고, 장애를 넣고, Slack 승인으로 조치하고, 내릴 수 있습니다.
 팀원에게 필요한 것은 **GitHub(이 repo Write) · Datadog org 계정 · Slack `[mzc]_internal ws`의 `#mzc_kisv_datadog_dev`** 세 가지입니다. AWS 계정·로컬 도구는 필요 없습니다.
@@ -17,7 +17,9 @@
 | 서비스 배포 | Actions **cd** (env up이 자동 실행) | |
 | 장애 넣기·조치·리셋 | Actions **demo-control** → `scripts/demo-control.sh` | |
 | Datadog 모니터·대시보드·자동 대처 Workflow | `datadog/` + Actions **datadog-apply** | [datadog/README.md](../datadog/README.md) |
-| 시연 대본·체크리스트 | [docs/demo/01-flash-sale-db/README.md](./demo/01-flash-sale-db/README.md) | |
+| 시연 대본·체크리스트 | ① [docs/demo/01-flash-sale-db/README.md](./demo/01-flash-sale-db/README.md), ② [docs/demo/02-bad-deploy/README.md](./demo/02-bad-deploy/README.md) | |
+| ② 버전 배포 (1.0.0 정상 / 1.1.0 버그) | Actions **demo-build**·**demo-deploy**, 버그 코드는 브랜치 `demo/bad-deploy` | 이미지는 ECR 공용, `demo/bad-deploy`는 내보낼 때마다 다시 만들어짐 |
+| ② Bits 자동 대처 설정(scope·승인 규칙) | Datadog 화면 — [docs/demo/02-bad-deploy/datadog-setup.md](./demo/02-bad-deploy/datadog-setup.md) | 개발·공유 쪽 한 벌씩 |
 | 처음 구축 순서 | [docs/setup/](./setup/01-prerequisites.md) | 관리자용 |
 
 ## 2. 팀원 시연 5단계
@@ -38,12 +40,29 @@
 - 시연 중에는 **cd를 다시 실행하지 않습니다**(위젯 플래그·트래픽 설정이 초기화됨).
 - 대본(31분)과 멘트는 [시나리오 ① README 3장](./demo/01-flash-sale-db/README.md#3-데모-대본-약-31분)에 있습니다.
 
+### 시나리오 ② (배포 후 결제 에러, 약 18분)
+
+같은 환경으로 진행합니다(한 환경에서는 한 시나리오만). 대본은 [② README 3장](./demo/02-bad-deploy/README.md#3-시연-진행-약-18분), 당일 체크리스트는 6장입니다.
+
+| # | 할 일 | 실행 | 결과 확인 |
+|---|---|---|---|
+| 1 | 준비 | **demo-control** `coupon` → **demo-deploy** version `1.0.0` | 로그 "현재: …:1.0.0". 이 뒤로 `cd` 재실행 금지 |
+| 2 | 문제 버전 배포 | **demo-deploy** version `1.1.0` | 로그 "직전: …:1.0.0", 약 5분 안에 Slack `checkout 에러율 > 5%` |
+| 3 | Bits 조사·승인 | `#mzc_kisv_datadog_dev`의 Bits 승인 요청에서 대상 클러스터가 `ringdog-<내 env_id>`인지 보고 **Approve** | Bits 조사 화면 **Verify Resolution** |
+| 4 | 근본 수정 (MCP) | Claude Code에 ② README의 프롬프트 → 이 repo `demo/bad-deploy` 대상 PR | PR은 **머지하지 않고** 닫음 |
+| 5 | 리셋 | **demo-deploy** `1.0.0` → **demo-control** `start` | 모니터 OK |
+
+- Bits가 조사를 시작하지 않으면 알림 화면의 **Investigate with Bits AI**, 롤백을 제안하지 않으면 Workflow **ringdog-share backend-api 롤백 (예비)**를 Run합니다.
+- 승인하려면 Datadog 역할 권한·Slack 계정 연결·Datadog Team `ringdog-demo` 가입이 필요합니다(관리자에게 요청). MCP 단계는 이 repo를 clone한 PC에 Claude Code + Datadog MCP가 필요합니다.
+
 ## 3. 관리자 일
 
 | 언제 | 할 일 |
 |---|---|
-| 팀원 합류 | 이 repo Write 초대, Datadog org 초대, `#mzc_kisv_datadog_dev` 초대 |
-| 팀원 이탈 | 위 세 곳에서 제거 (AWS 계정은 쓰지 않으므로 회수할 것 없음) |
+| 팀원 합류 | 이 repo Write 초대, Datadog org 초대(②를 승인하려면 역할에 `bits_investigations_write`·`guardrails_read`, Team `ringdog-demo` 가입), `#mzc_kisv_datadog_dev` 초대 |
+| 팀원 이탈 | 위 곳(Team `ringdog-demo` 포함)에서 제거 (AWS 계정은 쓰지 않으므로 회수할 것 없음) |
+| ② 처음 한 번 | repo Variable `BITS_ACTIONS_ENABLED=true`, `mzc_tech` API key에 Remote Configuration·Private Action Runner 권한, Team `ringdog-demo` 생성, `mzc_tech`로 공유 쪽 Bits scope·승인 규칙 생성 — [datadog-setup.md](./demo/02-bad-deploy/datadog-setup.md) 1·3·4절. **개발 쪽 scope·승인 규칙을 먼저 좁힌 뒤** |
+| ② 이미지 다시 빌드 | **demo-build** `force`는 ECR을 개발 repo와 함께 쓰므로 다른 사람 시연 중이 아닐 때만 |
 | 개발 repo가 쓰는 env를 늘릴 때 | 이 repo Variable `ENV_EXCLUDE`에 먼저 추가 → **datadog-apply** `apply` → 그다음 개발 repo 쪽 `ENV_INCLUDE` 반영. 두 쪽이 겹치면 반영 도구가 멈춥니다 |
 | `datadog/` 정의를 고쳤을 때 | **datadog-apply** `check` → `apply`. 화면에서 고친 내용은 다음 `apply`가 덮어씁니다 |
 | 처음 반영한 뒤 1회 | `mzc_tech`로 로그인해 Composite 모니터 `[RingDog share {{env.name}}] 결제 장애 (Composite)`의 **Investigate with Bits AI SRE** 켜기 |
@@ -65,7 +84,7 @@
 ## 5. 알려진 문제·다음 단계
 
 1. **Datadog App Builder 앱 (다음 단계).** 모든 실행이 Actions에 있으므로 App Builder 앱은 그 위의 얇은 화면이 됩니다: 환경 목록, up/down 버튼, inject·조치 버튼, 실행 상태 표시. App 정의도 API로 반영할 수 있으므로 Workflow처럼 repo 정의 파일 + 반영 도구(`datadog-apply`)로 관리하는 것을 권합니다.
-2. **시나리오 ② (배포 후 결제 에러, Bits Autonomous Ops)는 아직 이 repo에 없습니다.** 개발 repo에서만 돌며, 공유하려면 Bits scope·guardrail 승인자 설정과 Triage가 `watch`로 판정할 때의 수동 조사 시작 절차를 함께 정리해야 합니다.
+2. **시나리오 ② 공유 쪽 실검증 전**(2026-12-21 추가). 승인 규칙을 쪽별로 나누는 태그 `ringdog_profile`이 롤백 대상 Deployment에 붙는지, runner가 여럿일 때 Bits가 대상 클러스터의 runner로 롤백하는지를 첫 시연에서 확인합니다([datadog-setup.md](./demo/02-bad-deploy/datadog-setup.md) 2·5절).
 3. 환경 올리기 로그 첫 줄의 Owner 표시에 `\n`이 그대로 찍히는 표시 버그가 있습니다(동작에는 영향 없음, `scripts/lib-demo-env.sh` `print_env_banner`).
 4. GitHub Actions 서드파티 액션은 태그(`@v6` 등)로 참조합니다. 보안 강화를 하려면 커밋 SHA로 고정합니다.
 5. **인프라 Role 권한 축소.** `ringdog-gha-infra-*`는 지금 AdministratorAccess입니다. 브랜치 보호를 못 쓰는 동안의 위험을 줄이려면 환경 올리기·내리기에 필요한 서비스(VPC·EKS·RDS·MSK·OpenSearch·ELB·IAM 서비스 Role·S3/DynamoDB state)만 허용하는 정책으로 바꿉니다(`infra/terraform/team/github.tf`).

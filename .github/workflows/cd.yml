@@ -257,6 +257,8 @@ jobs:
           DD_DB_PASSWORD: ${{ steps.resolve.outputs.dd_db_password }}
           # 시나리오 ② Bits 롤백(Kubernetes 액션 + Private Action Runner). repo 변수로만 켠다 — 공유 repo는 기본 꺼짐.
           BITS_ACTIONS: ${{ vars.BITS_ACTIONS_ENABLED == 'true' && 'true' || 'false' }}
+          # Bits guardrail을 개발·공유로 나누는 Agent 전역 태그(공유 repo 시나리오 ② 설계 5.1).
+          RINGDOG_PROFILE: ${{ github.repository == 'mzc-isv-group/ringdog-demo' && 'share' || 'dev' }}
         run: |
           set -euo pipefail
           # 비밀번호는 Secret으로만 두고 Agent가 ENC[k8s_secret@...]로 읽는다 (ConfigMap/Helm release에 남기지 않음).
@@ -280,7 +282,7 @@ jobs:
             -f "${PG_VALUES}" \
             "${BITS_VALUES[@]}" \
             --set datadog.clusterName="${ENV_NAME}" \
-            --set "datadog.tags={project:ringdog,env:${DD_ENV}}" \
+            --set "datadog.tags={project:ringdog,env:${DD_ENV},ringdog_profile:${RINGDOG_PROFILE}}" \
             --set datadog.apiKey=${{ secrets.DD_API_KEY }} \
             --set datadog.appKey=${{ secrets.DD_APP_KEY }}
           rm -f "${PG_VALUES}"

@@ -18,6 +18,7 @@ docs/architecture.md
 docs/setup/
 docs/demo/README.md
 docs/demo/01-flash-sale-db/
+docs/demo/02-bad-deploy/
 docs/HANDOFF.md
 package.json
 pnpm-lock.yaml
@@ -37,24 +38,11 @@ README.md
 !scripts/export-share.sh
 !scripts/share-manifest.txt
 !scripts/tests/export-share-test.sh
-# 시나리오 ① 자동 대처 Workflow·반영 도구(datadog_apply.py, datadog-apply.yml)·env 워크플로는 내보낸다 (2026-12-15).
-# 공유 repo는 share 프로필(Variables)로 자기 모니터·Workflow만 만든다. 시나리오 ② 예비 롤백만 뺀다.
-!datadog/workflows/rollback-backend-api.json
-!scripts/tests/rollback-summarize-test.js
-# 시나리오 ② 전용 (배포 후 결제 에러 급증 — 개발 repo 전용)
-!.github/workflows/demo-deploy.yml
-!.github/workflows/demo-build.yml
-!deploy/demo/demo-deploy.sh
-!deploy/demo/tests/demo-deploy-test.sh
-!scripts/demo-deploy.sh
-!datadog/monitors/checkout-error-rate.json
-!datadog/monitors/watchdog-backend-api.json
-!datadog/dashboards/demo-bad-deploy.json
+# 시나리오 ①·② 반영 도구·Workflow·env 워크플로, ② 배포 워크플로(demo-build/demo-deploy)·모니터·대시보드·예비 롤백은 모두 내보낸다.
+# 공유 repo는 share 프로필(Variables)로 자기 모니터·Workflow만 만든다.
 
 # --- 시나리오 ② 판단 기록 ---
-# grep -rln 'bad-deploy\|시나리오 ②' 결과:
-#  - docs/demo/02-bad-deploy/, docs/design/, docs/worklog/ : 시나리오 ② 전용 문서 또는 개발 문서 -> 포함 목록에 없으므로 제외됨
-#  - deploy/helm/charts/ringdog/files/traffic/api.js, deploy/helm/charts/ringdog/values.yaml : 공용 파일 안의 주석 언급 -> 그대로 둠
-#  - docs/demo/README.md, docs/demo/01-flash-sale-db/README.md : 공용 문서. 02-bad-deploy 링크가 있는 줄은 내보낼 때 스크립트가 지운다
-# 2026-12-04 시나리오 ② 구축으로 전용 파일이 생겨 위 제외 목록에 추가했다(워크플로·배포 스크립트·모니터·대시보드).
-# 공용 파일에 들어간 ② 기능은 내보낸다: demo-control의 coupon 트래픽 프로필, Agent의 Bits 액션 values(BITS_ACTIONS_ENABLED로만 켜짐).
+# 2026-12-04: ② 전용 파일(워크플로·배포 스크립트·모니터·대시보드·예비 롤백)을 만들고 처음에는 내보내지 않았다.
+# 2026-12-21: ② 공유(설계 docs/design/specs/2026-12-21-share-repo-scenario2-design.md) — 전부 포함한다.
+#   버그 브랜치 demo/bad-deploy는 export-share.sh가 공유 main 커밋 위에 버그 변경분 한 커밋으로 만든다.
+#   docs/design/, docs/worklog/는 개발 문서라 계속 제외(포함 목록에 없음). 그 링크 줄은 내보낼 때 스크립트가 지운다.
