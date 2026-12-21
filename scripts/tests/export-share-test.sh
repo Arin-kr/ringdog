@@ -125,7 +125,19 @@ MAIN_N="$(git -C "$BT" rev-list --count main)"; BR="$(git -C "$BT" rev-parse dem
 check_fail "버그 변경분 민감값이면 실패" run_b "$BT"
 check "민감값 실패 시 커밋 없음" test "$(git -C "$BT" rev-list --count main)" = "$MAIN_N" -a "$(git -C "$BT" rev-parse demo/bad-deploy)" = "$BR"
 check "민감값 실패 시 원래 브랜치" test "$(git -C "$BT" branch --show-current)" = main
+git -C "$BT" reset -q --hard; git -C "$BT" clean -fdq
 git -C "$BS" branch -q -f demo/bad-deploy demo/bad-deploy~1
+
+# 대상 clone이 demo/bad-deploy나 detached HEAD에 있으면 아무것도 바꾸지 않고 실패한다
+printf 'r5\n' >"$BS/README.md"; gc "$BS" -am more4
+MAIN_SHA="$(git -C "$BT" rev-parse main)"; BR="$(git -C "$BT" rev-parse demo/bad-deploy)"
+git -C "$BT" checkout -q demo/bad-deploy
+check_fail "대상이 demo/bad-deploy에 있으면 실패" run_b "$BT"
+check "demo/bad-deploy에서 실패 시 그대로" test "$(git -C "$BT" rev-parse main)" = "$MAIN_SHA" -a "$(git -C "$BT" rev-parse demo/bad-deploy)" = "$BR" -a -z "$(git -C "$BT" status --porcelain)"
+git -C "$BT" checkout -q --detach main
+check_fail "대상이 detached HEAD면 실패" run_b "$BT"
+check "detached에서 실패 시 그대로" test "$(git -C "$BT" rev-parse main)" = "$MAIN_SHA" -a "$(git -C "$BT" rev-parse demo/bad-deploy)" = "$BR" -a -z "$(git -C "$BT" status --porcelain)"
+git -C "$BT" checkout -q main
 
 BT2="$WORK/bt2"; new_target "$BT2"
 check "버그 브랜치 없으면 성공" run_b "$BT2" BAD_DEPLOY_REF=no/such

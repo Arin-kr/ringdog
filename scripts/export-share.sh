@@ -46,6 +46,10 @@ if [ "$DRY_RUN" -eq 1 ] && [ -z "$(find "$TARGET" -mindepth 1 -maxdepth 1 -print
 else
   git -C "$TARGET" rev-parse --git-dir >/dev/null 2>&1 || die "대상이 git repo가 아니거나 비어 있지 않습니다: $TARGET"
   is_share_repo || die "대상이 git repo 최상위가 아니거나 origin이 mzc-isv-group/ringdog-demo가 아닙니다: ${ORIGIN:-<없음>}"
+  # main 커밋은 대상의 현재 브랜치에 만들고, 버그 브랜치는 그 위에 다시 만든다 → 현재 브랜치가 있어야 하고 버그 브랜치이면 안 된다
+  TARGET_BRANCH="$(git -C "$TARGET" symbolic-ref -q --short HEAD || true)"
+  [ -n "$TARGET_BRANCH" ] && [ "$TARGET_BRANCH" != demo/bad-deploy ] \
+    || die "대상 clone이 ${TARGET_BRANCH:-detached HEAD}에 있습니다. 공유 main 브랜치로 checkout한 뒤 다시 실행하세요"
 fi
 # 2) manifest 적용: git ls-files 기준으로 포함/제외 경로 선택
 INC=(); EXC=()
@@ -185,11 +189,11 @@ else
   git -C "$TARGET" commit -q -m "release: $SHA"
   echo "커밋 완료: release: $SHA"
 fi
-PUSH="git push origin $(git -C "$TARGET" branch --show-current)"
+PUSH="git push origin $TARGET_BRANCH"
 
 # 7) 버그 브랜치: 방금 커밋 위에 변경분 한 커밋으로 demo/bad-deploy를 새로 만든다(매번 다시 만듦).
 if [ -n "$PATCH" ]; then
-  ORIG_BRANCH="$(git -C "$TARGET" branch --show-current)"
+  ORIG_BRANCH="$TARGET_BRANCH"
   git -C "$TARGET" checkout -q -B demo/bad-deploy
   (cd "$TARGET" && git apply "$PATCH")
   git -C "$TARGET" add -A
