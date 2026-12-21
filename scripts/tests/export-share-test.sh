@@ -35,6 +35,8 @@ for p in .github/workflows/demo-deploy.yml .github/workflows/demo-build.yml depl
 done
 check "있음(공통): bits-actions-values.yaml" test -f "$OUT/deploy/helm/datadog-agent/bits-actions-values.yaml"
 check "있음: docs/HANDOFF.md(인수인계)" test -f "$OUT/docs/HANDOFF.md"
+check "있음: .npmrc(Docker 빌드에 필요)" test -f "$OUT/.npmrc"
+check "있음: .eslintrc.cjs·.prettierrc(ci lint)" test -f "$OUT/.eslintrc.cjs" -a -f "$OUT/.prettierrc"
 check "내보낸 트리에서 datadog-apply check 통과" bash -c 'cd "$1" && python3 scripts/datadog_apply.py check >/dev/null' _ "$OUT"
 check "내보낸 트리에서 datadog-apply 테스트 통과" bash -c 'cd "$1" && bash scripts/tests/datadog-apply-test.sh >/dev/null 2>&1' _ "$OUT"
 check "md에 제외 경로 링크 없음" test -z "$(grep -rEl --include='*.md' '\]\([^)]*(02-bad-deploy|docs/design|(\.\./)+design/)[^)]*\)' "$OUT")"

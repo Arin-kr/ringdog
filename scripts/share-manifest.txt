@@ -25,6 +25,10 @@ pnpm-workspace.yaml
 tsconfig.base.json
 docker-compose.yml
 .gitignore
+.gitattributes
+.npmrc
+.eslintrc.cjs
+.prettierrc
 README.md
 
 # --- 제외 ---

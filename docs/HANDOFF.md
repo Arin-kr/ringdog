@@ -74,6 +74,7 @@
 
 | 날짜 (KST) | 확인 | 결과 |
 |---|---|---|
-| | 공유 쪽 `datadog-apply` check → apply, 개발 env와 겹침 없음 | |
-| | 팀원 시점: env up → inject → 승인 2번 → 보고 → 수동 mitigate 1회 → reset → env down | |
-| | 개발 채널에는 공유 환경 알림이 가지 않음 | |
+| 2026-12-15 | 공유 쪽 `datadog-apply` check → apply, 개발 env와 겹침 없음 | 통과. Actions로 공유 Workflow 2·모니터 5·대시보드 2 생성. 공유 모니터는 `demo-arin` 제외, 개발 모니터 7개는 `env:demo-arin`만 봄(API 확인) |
+| 2026-12-16 | 팀원 시점: env up → inject → 승인 3번(위젯 OFF, 인덱스 적용 후 위젯 ON, 블로킹 세션 종료) → 보고 → 수동 mitigate(widget·session) → reset → env down | 통과. Owner 태그 `gha-<GitHub 사용자>`. 위젯 OFF 후 인기상품 p95 1ms, 인덱스+위젯 ON 후 125ms, 세션 종료 후 checkout p95 294ms·블로킹 세션 0개. Composite 알림·회복 알림·Bits AI SRE 자동 조사 확인. `down` 66개 삭제, 남은 리소스 없음 |
+| 2026-12-16 | 실검증 중 고친 것 | OIDC 변하지 않는 subject 형식 신뢰(PR #6), 내보내기에 `.npmrc`·lint 설정 포함(PR #7) |
+| 2026-12-16 | 개발 쪽과 분리 | 승인 조치는 공유 repo `demo-control`만 실행(개발 repo 실행 없음). 개발 모니터는 `demo-arin`만 보므로 공유 환경에서 울리지 않음. 개발 Slack 채널은 직접 확인하지 않음 |
