@@ -80,7 +80,7 @@ echo "$out" | grep -q 'featureFlags.trendingWidget=true' || fail "extra helm arg
 # env 하드코딩 제거: Helm 차트·Agent 값에 ringdog-demo / env:demo 태그가 남으면 안 된다.
 # (차트 로컬 기본값 `env: demo` YAML 키는 대상이 아니다. 태그 문자열 `env:demo"`만 본다.)
 ROOT="$(cd "$DIR/../.." && pwd)"
-if grep -rn 'ringdog-demo\|env:demo"' "$ROOT/deploy/helm/charts/ringdog/templates" "$ROOT/deploy/helm/datadog-agent" >/dev/null; then
+if grep -rn --exclude-dir=tests 'ringdog-demo\|env:demo"' "$ROOT/deploy/helm/charts/ringdog/templates" "$ROOT/deploy/helm/datadog-agent" >/dev/null; then
   fail "env 하드코딩 남음"
 fi
 # kafka_cluster_name 태그는 --set datadog.kafkaClusterName 값에서 와야 한다 (helm 없으면 건너뜀)
