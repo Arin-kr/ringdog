@@ -1,7 +1,7 @@
 # 2. 인프라 구축 (Terraform)
 
 `infra/terraform/envs/demo`가 데모 환경 전체(VPC, EKS, RDS, MSK, OpenSearch, IAM)를 만듭니다.
-**팀원마다 본인 `env_id`로 자기 환경을 따로** 올립니다(한 계정 안에서 이름 `ringdog-<env_id>`로 분리). 사양은 [루트 README의 인프라 구성](../../README.md#인프라-구성-infraterraformenvsdemo)을 참고하세요.
+**팀원마다 본인 `env_id`로 자기 환경을 따로** 올립니다(한 계정 안에서 이름 `ringdog-<env_id>`로 분리). 사양은 [루트 README의 인프라 구성](../../README.md#13-인프라-infraterraformenvsdemo-환경-하나)을 참고하세요.
 
 > 💰 **과금 리소스**입니다. 데모 직전에 만들고, 끝나면 바로 [삭제](#2-6-환경-삭제-데모-종료-후-필수)합니다.
 > 환경은 사람마다 따로라서 서로 방해하지 않지만, **동시에 최대 4개**(VPC 한도)입니다. 올리기 전에 `bash scripts/demo-list.sh`로 확인하세요.

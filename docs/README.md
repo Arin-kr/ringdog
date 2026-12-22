@@ -34,4 +34,4 @@ docs/
 ## 참고 문서
 - 앱 개요·인프라 사양: [루트 README](../README.md)
 - Terraform 상세: [`infra/terraform/README.md`](../infra/terraform/README.md)
-- Android 앱: [`apps/android-app/README.md`](../apps/android-app/README.md)
+- Android 앱: [`apps/android-app/README.md`](https://github.com/Arin-kr/ringdog/tree/main/apps/android-app) (개발 repo에만 있음)

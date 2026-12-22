@@ -134,7 +134,7 @@ PR을 올리면 `ci`가 lint·단위 테스트·terraform fmt/validate를 돌립
 
 ### 5.2 로컬 실행
 
-[루트 README "로컬 개발 준비"](../README.md#로컬-개발-준비): `docker compose up -d`(postgres·kafka·opensearch) → `db:generate`·`migrate`·`seed` → `pnpm dev`. Bedrock·Datadog 연동은 로컬에서 키가 없으면 빠집니다.
+[루트 README "로컬 개발 준비"](../README.md#로컬-개발): `docker compose up -d`(postgres·kafka·opensearch) → `db:generate`·`migrate`·`seed` → `pnpm dev`. Bedrock·Datadog 연동은 로컬에서 키가 없으면 빠집니다.
 
 ### 5.3 실제 환경 테스트 (공유 repo 기준)
 
