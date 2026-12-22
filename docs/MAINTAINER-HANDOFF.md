@@ -1,7 +1,7 @@
 # RingDog 유지보수 인수인계 (2026-12-22)
 
 RingDog 데모를 **이어서 고치고 운영할 사람**을 위한 문서입니다. 시연만 하는 팀원은 [HANDOFF.md](./HANDOFF.md)(공유 repo 사용 안내)를 보면 됩니다.
-이 문서는 개발 repo에만 있고 공유 repo로는 내보내지 않습니다(`scripts/share-manifest.txt`에 없음).
+개발 repo가 원본이며 공유 repo에도 함께 내보냅니다(설계 문서 링크 줄은 내보낼 때 빠짐). 처음이면 [루트 README](../README.md)의 서비스 구조부터 읽고, 새 시나리오는 [새 데모 시나리오 추가하기](./demo/adding-a-scenario.md)를 따릅니다.
 
 ## 1. 한눈에
 

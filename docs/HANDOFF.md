@@ -1,7 +1,7 @@
 # RingDog 데모 인수인계 (시나리오 ① 타임세일 DB 병목 · ② 배포 후 결제 에러)
 
 이 repo(`mzc-isv-group/ringdog-demo`)만으로 **브라우저에서** 데모 환경을 올리고, 장애를 넣고, Slack 승인으로 조치하고, 내릴 수 있습니다.
-팀원에게 필요한 것은 **GitHub(이 repo Write) · Datadog org 계정 · Slack `[mzc]_internal ws`의 `#mzc_kisv_datadog_dev`** 세 가지입니다. AWS 계정·로컬 도구는 필요 없습니다.
+팀원에게 필요한 것은 **GitHub(이 repo Write) · Datadog org 계정 · Slack `[mzc]_internal ws`의 `#mzc_kisv_datadog_dev`** 세 가지입니다. AWS 계정·로컬 도구는 필요 없습니다. **처음이면 [팀원 세팅](./setup/00-team-onboarding.md)을 먼저 따라 합니다.**
 
 > 💰 환경 하나가 떠 있는 동안 EKS·RDS·MSK·OpenSearch 비용이 계속 나갑니다. 다 쓰면 **반드시 내립니다**. 평일 18:00(KST) `env-report`가 떠 있는 환경을 알려 줍니다.
 
