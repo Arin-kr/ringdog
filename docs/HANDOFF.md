@@ -1,7 +1,7 @@
 # RingDog 데모 인수인계 (시나리오 ① 타임세일 DB 병목 · ② 배포 후 결제 에러)
 
 이 repo(`mzc-isv-group/ringdog-demo`)만으로 **브라우저에서** 데모 환경을 올리고, 장애를 넣고, Slack 승인으로 조치하고, 내릴 수 있습니다.
-팀원에게 필요한 것은 **GitHub(이 repo Write) · Datadog org 계정 · Slack `[mzc]_internal ws`의 `#mzc_kisv_datadog_dev`** 세 가지입니다. AWS 계정·로컬 도구는 필요 없습니다.
+팀원에게 필요한 것은 **GitHub(이 repo Write) · Datadog org 계정 · Slack `[mzc]_internal ws`의 `#mzc_kisv_datadog_dev`** 세 가지입니다. AWS 계정·로컬 도구는 필요 없습니다. **처음이면 [팀원 세팅](./setup/00-team-onboarding.md)을 먼저 따라 합니다.**
 
 > 💰 환경 하나가 떠 있는 동안 EKS·RDS·MSK·OpenSearch 비용이 계속 나갑니다. 다 쓰면 **반드시 내립니다**. 평일 18:00(KST) `env-report`가 떠 있는 환경을 알려 줍니다.
 
@@ -84,7 +84,7 @@
 ## 5. 알려진 문제·다음 단계
 
 1. **Datadog App Builder 앱 (다음 단계).** 모든 실행이 Actions에 있으므로 App Builder 앱은 그 위의 얇은 화면이 됩니다: 환경 목록, up/down 버튼, inject·조치 버튼, 실행 상태 표시. App 정의도 API로 반영할 수 있으므로 Workflow처럼 repo 정의 파일 + 반영 도구(`datadog-apply`)로 관리하는 것을 권합니다.
-2. **시나리오 ② 공유 쪽 실검증 전**(2026-12-21 추가). 승인 규칙을 쪽별로 나누는 태그 `ringdog_profile`이 롤백 대상 Deployment에 붙는지, runner가 여럿일 때 Bits가 대상 클러스터의 runner로 롤백하는지를 첫 시연에서 확인합니다([datadog-setup.md](./demo/02-bad-deploy/datadog-setup.md) 2·5절).
+2. **Bits 코드 수정 PR의 base가 `main`.** ② 조사 화면의 코드 수정 제안으로 PR을 만들면 Bits가 base를 `main`으로 잡습니다. 버그는 `demo/bad-deploy`에만 있으므로 그 PR은 머지하지 않고 닫고 브랜치를 지웁니다(2026-12-22 확인). 수정 내용 자체(쿠폰 null-safe 처리 + 회귀 테스트)는 정확했습니다. 시연에서는 "원인 코드와 수정안을 Bits가 PR로 제시한다"까지만 보여 줍니다.
 3. 환경 올리기 로그 첫 줄의 Owner 표시에 `\n`이 그대로 찍히는 표시 버그가 있습니다(동작에는 영향 없음, `scripts/lib-demo-env.sh` `print_env_banner`).
 4. GitHub Actions 서드파티 액션은 태그(`@v6` 등)로 참조합니다. 보안 강화를 하려면 커밋 SHA로 고정합니다.
 5. **인프라 Role 권한 축소.** `ringdog-gha-infra-*`는 지금 AdministratorAccess입니다. 브랜치 보호를 못 쓰는 동안의 위험을 줄이려면 환경 올리기·내리기에 필요한 서비스(VPC·EKS·RDS·MSK·OpenSearch·ELB·IAM 서비스 Role·S3/DynamoDB state)만 허용하는 정책으로 바꿉니다(`infra/terraform/team/github.tf`).
@@ -97,3 +97,4 @@
 | 2026-12-16 | 팀원 시점: env up → inject → 승인 3번(위젯 OFF, 인덱스 적용 후 위젯 ON, 블로킹 세션 종료) → 보고 → 수동 mitigate(widget·session) → reset → env down | 통과. Owner 태그 `gha-<GitHub 사용자>`. 위젯 OFF 후 인기상품 p95 1ms, 인덱스+위젯 ON 후 125ms, 세션 종료 후 checkout p95 294ms·블로킹 세션 0개. Composite 알림·회복 알림·Bits AI SRE 자동 조사 확인. `down` 66개 삭제, 남은 리소스 없음 |
 | 2026-12-16 | 실검증 중 고친 것 | OIDC 변하지 않는 subject 형식 신뢰(PR #6), 내보내기에 `.npmrc`·lint 설정 포함(PR #7) |
 | 2026-12-16 | 개발 쪽과 분리 | 승인 조치는 공유 repo `demo-control`만 실행(개발 repo 실행 없음). 개발 모니터는 `demo-arin`만 보므로 공유 환경에서 울리지 않음. 개발 Slack 채널은 직접 확인하지 않음 |
+| 2026-12-22 | 공유 쪽 시나리오 ② (env `kisv1`, 공유 `release: 6c343e4`): env up(35분) → coupon → demo-deploy 1.0.0 → 1.1.0 → Slack 알림 → Bits 조사·승인 → 롤백 → Bits 코드 수정 PR → 리셋 → env down | 통과. 1.1.0 배포 약 6분 뒤 `[RingDog share demo-kisv1] checkout 에러율 > 5%` Alert(에러율 40~65%), 알림은 `#mzc_kisv_datadog_dev`. Bits 승인 후 롤백 실행 runner는 `ringdog-kisv1`(쪽별 guardrail·`ringdog_profile` 분리 확인), 승인 약 2분 뒤 `version:1.0.0`으로 바뀌고 checkout 에러 0. Bits 코드 수정 PR(#2)은 CI 통과했으나 base가 `main`이라 닫음(§5-2). 개발 쪽 ② 모니터·guardrail은 지워져 있어 개발 쪽 동시 확인은 하지 않음 |

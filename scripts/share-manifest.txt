@@ -17,9 +17,11 @@ docs/README.md
 docs/architecture.md
 docs/setup/
 docs/demo/README.md
+docs/demo/adding-a-scenario.md
 docs/demo/01-flash-sale-db/
 docs/demo/02-bad-deploy/
 docs/HANDOFF.md
+docs/MAINTAINER-HANDOFF.md
 package.json
 pnpm-lock.yaml
 pnpm-workspace.yaml

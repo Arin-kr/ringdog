@@ -151,3 +151,4 @@ flowchart LR
 | 2026-12-04 | 설계 개정: 롤백을 Workflow Automation → **Bits Autonomous Ops**(예비 Workflow 유지). per-user 환경(`demo-<id>`)에 맞춰 배포 워크플로 재설계 |
 | 2026-12-14 | 개발 repo에서 Bits 롤백 리허설 성공 |
 | 2026-12-21 | 공유 repo로 공유: Bits scope·guardrail을 개발·공유 두 벌로(`ringdog_profile` 태그), 공유 쪽 모니터·예비 Workflow는 `datadog-apply`, 버그 브랜치는 내보내기가 생성 |
+| 2026-12-22 | 공유 repo 실검증 통과: 모니터 알림 → Bits 조사·승인 → 공유 runner(`ringdog-kisv1`) 롤백 → 에러 0. Bits 코드 수정 PR은 base가 `main`으로 잡혀 닫음 |

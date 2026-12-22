@@ -39,7 +39,7 @@ check "있음: .npmrc(Docker 빌드에 필요)" test -f "$OUT/.npmrc"
 check "있음: .eslintrc.cjs·.prettierrc(ci lint)" test -f "$OUT/.eslintrc.cjs" -a -f "$OUT/.prettierrc"
 check "내보낸 트리에서 datadog-apply check 통과" bash -c 'cd "$1" && python3 scripts/datadog_apply.py check >/dev/null' _ "$OUT"
 check "내보낸 트리에서 datadog-apply 테스트 통과" bash -c 'cd "$1" && bash scripts/tests/datadog-apply-test.sh >/dev/null 2>&1' _ "$OUT"
-check "md에 제외 경로 링크 없음" test -z "$(grep -rEl --include='*.md' '\]\([^)]*(docs/design|(\.\./)+design/)[^)]*\)' "$OUT")"
+check "md에 제외 경로 링크 없음" test -z "$(grep -rEl --include='*.md' '\]\([^)]*(docs/(design|worklog)/|(\.\.?/)+(design|worklog)/)[^)]*\)' "$OUT")"
 check "버그 브랜치 변경분 확인 통과(실제 demo/bad-deploy)" grep -q '버그 브랜치 변경분 확인 통과' "$WORK/run.log"
 
 echo "== 민감값 검사 (픽스처 repo) =="
@@ -61,7 +61,7 @@ check_fail "xoxb-는 실패" fixture_run 'tok xoxb-abc'
 check_fail "ghp_는 실패" fixture_run "tok ghp_$(printf 'a%.0s' {1..24})"
 check_fail "github_pat_는 실패" fixture_run 'github_pat_abc'
 check "설계 링크 줄만 삭제, ② 링크는 유지(픽스처)" bash -c '
-  printf "keep\n[x](./02-bad-deploy/README.md)\n[y](../docs/design/a.md)\n[z](datadog-workflow.md)\nend\n" >"$1/README.md"
+  printf "keep\n[x](./02-bad-deploy/README.md)\n[y](../docs/design/a.md)\n[w](./design/b.md)\n[v](../worklog/c.md)\n[z](datadog-workflow.md)\nend\n" >"$1/README.md"
   git -C "$1" add README.md; rm -rf "$2/o3"; mkdir -p "$2/o3"
   SRC_ROOT="$1" SHARE_MANIFEST="$2/m.txt" bash "$3" "$2/o3" --dry-run >/dev/null 2>&1 &&
   [ "$(cat "$2/o3/README.md")" = "$(printf "keep\n[x](./02-bad-deploy/README.md)\n[z](datadog-workflow.md)\nend")" ]' _ "$FIX" "$WORK" "$EXPORT"

@@ -161,7 +161,7 @@ self.assertFalse(any("rollback-backend-api" in m["message"] for m in f.monitors.
 - [ ] **Step 4: 내보내기·push** — `export-share.sh <공유 clone>` → 결과 확인 → 사용자 확인 후 `git push origin main && git push --force-with-lease origin demo/bad-deploy`. 공유 repo에서 `demo/bad-deploy` = main + 1 커밋 확인.
 - [ ] **Step 5: 공유 쪽 반영** — Actions `datadog-apply` `check` → `apply` → `[RingDog share …]` 모니터 7·대시보드 3·Workflow 3, 겹침 검사 통과.
 - [ ] **Step 6: env up + 태그 확인(AWS 비용)** — `env up kisv1` → `demo-build` 1.0.0/1.1.0(있음 → 건너뜀) → Datadog에서 backend-api Deployment(Kubernetes Explorer)에 `ringdog_profile:share` 태그 확인, runner Active. **안 붙으면** 설계 4.2 후퇴 ②(라벨→태그 매핑)를 시도, 그래도 안 되면 **멈추고 사용자에게 묻는다**.
-- [ ] **Step 7: 공유 scope·guardrail 생성(`mzc_tech`, 화면)** — Task 4 문서 그대로.
-- [ ] **Step 8: 시연 흐름** — `demo-deploy kisv1 1.0.0` → `demo-control coupon` → `demo-deploy kisv1 1.1.0` → `#mzc_kisv_datadog_dev`에만 모니터 알림·Bits 조사·승인 요청(`#mzc-datadog` 무반응, Autonomous Ops Runs에 조사 1건) → Arin 승인 → Action History에서 실행 runner가 `ringdog-kisv1` 것인지(**아니면 멈춤**) → Verify Resolution → 리셋 `demo-deploy 1.0.0` → 예비 Workflow Run(`demo-kisv1`) → 승인 → 보고.
-- [ ] **Step 9: MCP 수정 PR 1회** — 프롬프트로 공유 repo `demo/bad-deploy` 대상 PR 생성 확인 → 닫고 브랜치 삭제.
-- [ ] **Step 10: 정리·기록** — `env down kisv1`, runner 정리, AI Credits 사용량, HANDOFF 6절 기록, 남은 문제는 "다음 단계"에.
+- [x] **Step 7: 공유 scope·guardrail 생성(`mzc_tech`, 화면)** — Task 4 문서 그대로. — 2026-12-22 공유 승인 흐름으로 확인(runner `ringdog-kisv1`).
+- [x] **Step 8: 시연 흐름** — `demo-deploy kisv1 1.0.0` → `demo-control coupon` → `demo-deploy kisv1 1.1.0` → `#mzc_kisv_datadog_dev`에만 모니터 알림·Bits 조사·승인 요청(`#mzc-datadog` 무반응, Autonomous Ops Runs에 조사 1건) → Arin 승인 → Action History에서 실행 runner가 `ringdog-kisv1` 것인지(**아니면 멈춤**) → Verify Resolution → 리셋 `demo-deploy 1.0.0` → 예비 Workflow Run(`demo-kisv1`) → 승인 → 보고. — 2026-12-22 통과(env 재구동 후 진행, 예비 Workflow는 Bits 롤백이 성공해 생략).
+- [x] **Step 9: MCP 수정 PR 1회** — 프롬프트로 공유 repo `demo/bad-deploy` 대상 PR 생성 확인 → 닫고 브랜치 삭제. — MCP 대신 Bits 조사 화면의 코드 수정 PR(#2)로 확인. base가 `main`이라 닫고 브랜치 삭제.
+- [x] **Step 10: 정리·기록** — `env down kisv1`, runner 정리, AI Credits 사용량, HANDOFF 6절 기록, 남은 문제는 "다음 단계"에. — 2026-12-22 env down kisv1, HANDOFF 5·6절, `docs/MAINTAINER-HANDOFF.md`.
